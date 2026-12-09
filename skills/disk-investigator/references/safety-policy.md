@@ -16,4 +16,4 @@
   - `browser.brave` & `browser.coccoc` (`Cache`, `Code Cache`, `GPUCache`, `DawnCache`, `GrShaderCache` — protects `History`, `Login Data`, `Cookies`, `Bookmarks`, `Extensions`)
   - `developer.jetbrains` (`caches`, `index`, `tmp`, `log` — protects `%APPDATA%\JetBrains\*`, `LocalHistory`, `plugins`, `options`, projects)
 - **Strictly `INVESTIGATION_ONLY`** (blocked at rule validation, `ArtifactPolicyEngine`, `PlanGenerator`, and `SafeExecutor` even if spoofed):
-  - `developer.gradle`, `developer.maven`, `developer.nuget`, `developer.go`, `developer.android_sdk`, `developer.android_avd`, `ai_agent.claude_code`, `ai_agent.codex`, `ai_agent.antigravity`.
+  - `system.wsl2` (`ext4.vhdx`), `system.msix_packages`, `system.windows_bloat` (`Windows.old`, `SoftwareDistribution\Download`, `hiberfil.sys`, `pagefile.sys`, `swapfile.sys`), `developer.gradle`, `developer.maven`, `developer.nuget`, `developer.go`, `developer.android_sdk`, `developer.android_avd`, `developer.rust`, `developer.uv`, `developer.pnpm`, `gaming.epic`, `gaming.riot`, `gaming.xbox`, `ai_agent.claude_code`, `ai_agent.codex`, `ai_agent.antigravity`.

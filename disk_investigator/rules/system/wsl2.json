@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "rule_id": "system.wsl2.v1",
+  "ecosystem": "WSL2 & Docker Desktop Virtual Disks",
+  "capability_id": "system.wsl2",
+  "domain": "system",
+  "owner_app": "wsl2",
+  "mode": "investigation_only",
+  "budget": {
+    "max_depth": 5,
+    "max_entries": 15000,
+    "max_candidates": 40,
+    "timeout_sec": 6.0
+  },
+  "targets": [
+    {
+      "name": "wsl_distro_vhdx_direct",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "Packages\\*\\LocalState\\ext4.vhdx",
+      "artifact_type": "wsl2_vhdx",
+      "category": "virtual_disk",
+      "recommended_action": "BLOCK",
+      "user_data_probability": "HIGH",
+      "regenerability": "NONE",
+      "recovery_cost": "IMPOSSIBLE",
+      "confidence": "HIGH",
+      "target_kind": "file",
+      "description": "WSL2 Linux distribution virtual hard disk; compact via 'wsl --shutdown' + Optimize-VHD or 'wsl --manage <distro> --move' (never raw delete)"
+    },
+    {
+      "name": "wsl_distro_vhdx_nested",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "Packages\\*\\LocalState\\*\\ext4.vhdx",
+      "artifact_type": "wsl2_vhdx",
+      "category": "virtual_disk",
+      "recommended_action": "BLOCK",
+      "user_data_probability": "HIGH",
+      "regenerability": "NONE",
+      "recovery_cost": "IMPOSSIBLE",
+      "confidence": "HIGH",
+      "target_kind": "file",
+      "description": "WSL2 nested distribution ext4.vhdx virtual disk (strictly protected)"
+    },
+    {
+      "name": "wsl_modern_ext4_vhdx",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "WSL\\*\\ext4.vhdx",
+      "artifact_type": "wsl2_vhdx",
+      "category": "virtual_disk",
+      "recommended_action": "BLOCK",
+      "user_data_probability": "HIGH",
+      "regenerability": "NONE",
+      "recovery_cost": "IMPOSSIBLE",
+      "confidence": "HIGH",
+      "target_kind": "file",
+      "description": "WSL2 modern distribution ext4.vhdx virtual hard disk (strictly protected)"
+    },
+    {
+      "name": "docker_desktop_wsl_vhdx",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "Docker\\wsl\\*\\*.vhdx",
+      "artifact_type": "docker_wsl_vhdx",
+      "category": "virtual_disk",
+      "recommended_action": "BLOCK",
+      "user_data_probability": "HIGH",
+      "regenerability": "NONE",
+      "recovery_cost": "IMPOSSIBLE",
+      "confidence": "HIGH",
+      "target_kind": "file",
+      "description": "Docker Desktop WSL2 VHDX backing store; shrink via Docker Desktop settings or 'docker system prune' (never raw delete)"
+    }
+  ]
+}

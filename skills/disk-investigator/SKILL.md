@@ -39,7 +39,7 @@ keywords:
    - Report exact execution statuses returned by the tool (`SUCCESS`, `PARTIAL`, `CANCELLED`, `SKIPPED`, `FAILED`, `UNCERTAIN`) and reason codes (including `RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION` in `v3.0.0 Restricted Preview`, `DOCKER_PRUNE_SCOPE_UNVERIFIED`, and `CLI_PURGE_SCOPE_UNVERIFIED`).
    - If `execute-plan --apply` reports `UNCERTAIN`, the batch halts immediately. Never fabricate reclaimed byte counts or claim success without `effect_verified: true`.
 6. **STRICT INVESTIGATION-ONLY BOUNDARIES (D07)**:
-   - Nine developer/AI-agent ecosystems are strictly `INVESTIGATION_ONLY` (`developer.gradle`, `developer.maven`, `developer.nuget`, `developer.go`, `developer.android_sdk`, `developer.android_avd`, `ai_agent.claude_code`, `ai_agent.codex`, `ai_agent.antigravity`). Report their footprint for user awareness; NEVER attempt to place them into a `CleanupPlan`.
+   - Major developer, system, and gaming ecosystems are strictly `INVESTIGATION_ONLY` (`system.wsl2`, `system.msix_packages`, `system.windows_bloat`, `developer.gradle`, `developer.maven`, `developer.nuget`, `developer.go`, `developer.android_sdk`, `developer.android_avd`, `developer.rust`, `developer.uv`, `developer.pnpm`, `gaming.epic`, `gaming.riot`, `gaming.xbox`, `ai_agent.claude_code`, `ai_agent.codex`, `ai_agent.antigravity`). Report their footprint (`Windows.old`, `SoftwareDistribution\Download`, `hiberfil.sys`, `ext4.vhdx`, `.cargo`, `uv`, `pnpm`, launcher libraries) for user awareness; NEVER attempt to place them into a `CleanupPlan`.
 7. **NON-BLOCKING UPDATE ADVISORY**:
    - Update banners on `stderr` are advisory only. Complete the user's storage task first; run `disk-investigator update --yes` only on explicit user instruction.
 
@@ -49,10 +49,11 @@ keywords:
 
 | Scope | Cleanable Caches (`RECYCLE_KNOWN_CACHE` / `TYPED_CLEANUP`) | Protected / Investigation-Only (`BLOCK` / `REVIEW_ONLY`) |
 |---|---|---|
+| **System & OS Bloat** | `%TEMP%` (>24h stale), `%LOCALAPPDATA%\Temp` | `hiberfil.sys`, `pagefile.sys`, `swapfile.sys`, `WSL2 ext4.vhdx`, `%WINDIR%\SoftwareDistribution\Download` (`BLOCK`); `Windows.old`, MSIX `Packages\*` (`REVIEW_ONLY` / `INVESTIGATION_ONLY`) |
 | **Browsers** | Chrome, Edge, **Firefox**, **Brave**, **CocCoc** (`Cache`, `cache2`, `Code Cache`, `GPUCache`, `DawnCache`, `startupCache`, `shader-cache`, `jumpListCache`) | `History`, `Login Data`, `Cookies`, `Bookmarks`, `places.sqlite`, `logins.json`, `key4.db`, `cookies.sqlite`, `Extensions` (`BLOCK`) |
-| **Developer IDEs** | **JetBrains** (`%LOCALAPPDATA%\JetBrains\*\caches`, `index`, `tmp`, `log`) + project `node_modules`/`.venv` (`RECYCLE_PATH`, disabled in public `v3.0.0` preview) | `%APPDATA%\JetBrains\*`, `LocalHistory`, `plugins`, `options` (`BLOCK`); global `npm`/`pip`/`docker_builder` (`REVIEW_ONLY`); **Gradle**, **Maven**, **NuGet**, **Go**, **Android SDK**, **Android AVD** (`INVESTIGATION_ONLY`) |
+| **Developer IDEs & Toolchains** | **JetBrains** (`%LOCALAPPDATA%\JetBrains\*\caches`, `index`, `tmp`, `log`) + project `node_modules`/`.venv` (`RECYCLE_PATH`, disabled in public `v3.0.0` preview) | `%APPDATA%\JetBrains\*`, `LocalHistory`, `plugins`, `options`, `.cargo\credentials.toml` (`BLOCK`); global `npm`/`pip`/`docker_builder` (`REVIEW_ONLY`); **Gradle**, **Maven**, **NuGet**, **Go**, **Android SDK**, **Android AVD**, **Rust** (`.cargo`/`.rustup`), **uv**, **pnpm** (`INVESTIGATION_ONLY`) |
 | **AI Coding Agents** | *(None auto-cleaned)* | **Claude Code** (`~/.claude`), **Codex** (`~/.codex`), **Antigravity** (`~/.gemini`), Ollama models, HuggingFace caches (`BLOCK` / `REVIEW_ONLY`) |
-| **Office / Creator / Gaming / Streaming** | Office/Teams cache, Adobe/DaVinci/CapCut media render cache, Steam shaders, OBS logs | Outlook `.pst` (`BLOCK`), `.ost` (`REVIEW_ONLY`), source media/projects, Steam game installs, Docker `.vhdx`, DICOM medical files |
+| **Office / Creator / Gaming / Streaming** | Office/Teams cache, Adobe/DaVinci/CapCut media render cache, Steam shaders, OBS logs | Outlook `.pst` (`BLOCK`), `.ost` (`REVIEW_ONLY`), source media/projects, **Steam / Epic / Riot / Xbox** game installs & launcher caches (`REVIEW_ONLY`), Docker `.vhdx`, DICOM medical files |
 
 ---
 
@@ -64,7 +65,11 @@ Check [cli-contract.md](references/cli-contract.md), [safety-policy.md](referenc
 # 1. Inspect installed capabilities (zero disk mutation)
 disk-investigator discover-capabilities
 
-# 2. Full storage investigation (applies 13 declarative rules + legacy detectors)
+# 2. Token-efficient AI Agent summary (~90% smaller payload: by_domain + by_action + top 15 items)
+disk-investigator --compact investigate --summary
+
+# 2b. Optional: filter by domain or customize top-N before full detail dump
+disk-investigator --compact investigate --summary --top 10 --domain developer --domain system
 disk-investigator investigate
 
 # 3. Generate DPAPI-HMAC signed CleanupPlan v3 (reusable within 30 min TTL)

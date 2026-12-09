@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "rule_id": "system.msix_packages.v1",
+  "ecosystem": "MSIX / Microsoft Store App Containers",
+  "capability_id": "system.msix_packages",
+  "domain": "system",
+  "owner_app": "msix_packages",
+  "mode": "investigation_only",
+  "budget": {
+    "max_depth": 2,
+    "max_entries": 15000,
+    "max_candidates": 80,
+    "timeout_sec": 6.0
+  },
+  "targets": [
+    {
+      "name": "msix_package_appdata",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "Packages\\*",
+      "artifact_type": "msix_package_data",
+      "category": "dependency",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "HIGH",
+      "regenerability": "NONE",
+      "recovery_cost": "HIGH",
+      "confidence": "MEDIUM",
+      "target_kind": "dir",
+      "exclude_subpaths": [
+        "microsoft.gamingapp_",
+        "microsoft.xboxapp_"
+      ],
+      "description": "MSIX / Microsoft Store sandboxed app data container; uninstall or reset via Windows Settings > Installed apps (investigation-only)"
+    }
+  ]
+}

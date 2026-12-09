@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "rule_id": "gaming.riot.v1",
+  "ecosystem": "Riot Games Client",
+  "capability_id": "gaming.riot",
+  "domain": "gaming",
+  "owner_app": "riot_games",
+  "mode": "investigation_only",
+  "budget": {
+    "max_depth": 4,
+    "max_entries": 15000,
+    "max_candidates": 40,
+    "timeout_sec": 5.0
+  },
+  "targets": [
+    {
+      "name": "riot_client_logs",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "Riot Games\\Riot Client\\Logs",
+      "artifact_type": "riot_logs",
+      "category": "log",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "LOW",
+      "regenerability": "FULL",
+      "recovery_cost": "LOW",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "Riot Client diagnostic and launcher logs (investigation-only)"
+    },
+    {
+      "name": "riot_local_appdata",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "Riot Games\\*\\Logs",
+      "artifact_type": "riot_game_logs",
+      "category": "log",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "LOW",
+      "regenerability": "FULL",
+      "recovery_cost": "LOW",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "Riot Games per-title crash and game logs (investigation-only)"
+    }
+  ]
+}

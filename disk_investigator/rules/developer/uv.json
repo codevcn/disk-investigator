@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "rule_id": "developer.uv.v1",
+  "ecosystem": "uv Python Package & Toolchain Manager",
+  "capability_id": "developer.uv",
+  "domain": "developer",
+  "owner_app": "uv",
+  "mode": "investigation_only",
+  "budget": {
+    "max_depth": 4,
+    "max_entries": 15000,
+    "max_candidates": 40,
+    "timeout_sec": 5.0
+  },
+  "targets": [
+    {
+      "name": "uv_cache_local",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "uv\\cache",
+      "artifact_type": "uv_package_cache",
+      "category": "cache",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "LOW",
+      "regenerability": "FULL",
+      "recovery_cost": "LOW",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "uv wheel & build cache; prune safely via 'uv cache clean' or 'uv cache prune' (investigation-only)"
+    },
+    {
+      "name": "uv_python_local",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "uv\\python",
+      "artifact_type": "uv_python_installs",
+      "category": "dependency",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "MEDIUM",
+      "regenerability": "FULL",
+      "recovery_cost": "MEDIUM",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "uv-managed Python runtimes; manage via 'uv python uninstall <ver>' (investigation-only)"
+    },
+    {
+      "name": "uv_cache_home",
+      "base_token": "USER_HOME",
+      "pattern": ".cache\\uv",
+      "artifact_type": "uv_package_cache",
+      "category": "cache",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "LOW",
+      "regenerability": "FULL",
+      "recovery_cost": "LOW",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "uv user home cache directory; prune via 'uv cache clean' (investigation-only)"
+    },
+    {
+      "name": "uv_data_roaming",
+      "base_token": "ROAMING_APP_DATA",
+      "pattern": "uv\\data",
+      "artifact_type": "uv_tool_data",
+      "category": "dependency",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "MEDIUM",
+      "regenerability": "PARTIAL",
+      "recovery_cost": "MEDIUM",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "uv managed Python installations & global tools in AppData\\Roaming (investigation-only)"
+    }
+  ]
+}

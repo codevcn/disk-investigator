@@ -63,6 +63,55 @@ class TestBackends(unittest.TestCase):
         self.assertGreater(node.logical_bytes, 0)
         self.assertGreaterEqual(len(node.children), 1)
 
+    def test_native_sparse_allocated_bytes_and_uncapped_parallel_walk(self):
+        import subprocess
+        from types import SimpleNamespace
+        from disk_investigator.backends.native_windows import _fast_dir_stats, get_file_size_pair
+
+        sub_c = os.path.join(self.base_path, "sub_c")
+        sub_d = os.path.join(self.base_path, "sub_d")
+        os.makedirs(sub_c, exist_ok=True)
+        os.makedirs(sub_d, exist_ok=True)
+        with open(os.path.join(sub_c, "c.bin"), "wb") as f:
+            f.write(b"c" * 4096)
+        with open(os.path.join(sub_d, "d.bin"), "wb") as f:
+            f.write(b"d" * 4096)
+
+        sparse_file = os.path.join(sub_c, "sparse.bin")
+        with open(sparse_file, "wb") as f:
+            f.truncate(1024 * 1024)
+        p1 = subprocess.run(["fsutil", "sparse", "setflag", sparse_file], capture_output=True)
+        p2 = subprocess.run(
+            ["fsutil", "sparse", "setrange", sparse_file, "0", str(1024 * 1024)],
+            capture_output=True,
+        )
+
+        # Default uncapped walk walks all 4 subdirectories cleanly (in parallel)
+        log_b, alloc_b, count, complete = _fast_dir_stats(self.base_path)
+        self.assertTrue(complete)
+        self.assertEqual(count, 5)
+        self.assertEqual(log_b, 1024 + 2048 + 4096 + 4096 + 1024 * 1024)
+        if p1.returncode == 0 and p2.returncode == 0:
+            self.assertLess(alloc_b, log_b)
+            self.assertEqual(alloc_b, 1024 + 2048 + 4096 + 4096)
+
+        # NativeWindowsBackend scan populates allocated_bytes accurately
+        node = NativeWindowsBackend().scan(self.base_path, depth=1)
+        self.assertIsNotNone(node.allocated_bytes)
+        if p1.returncode == 0 and p2.returncode == 0:
+            self.assertLess(node.allocated_bytes, node.logical_bytes)
+
+        # Explicit max_files limit still returns incomplete=False cleanly
+        _, _, trunc_count, trunc_ok = _fast_dir_stats(self.base_path, max_files=2)
+        self.assertFalse(trunc_ok)
+        self.assertEqual(trunc_count, 2)
+
+        # Cloud recall / offline placeholders must report allocated_bytes=0 without hydration
+        cloud_st = SimpleNamespace(st_size=50_000_000, st_mode=0, st_file_attributes=0x00400000)
+        c_log, c_alloc = get_file_size_pair(sparse_file, cloud_st)
+        self.assertEqual(c_log, 50_000_000)
+        self.assertEqual(c_alloc, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

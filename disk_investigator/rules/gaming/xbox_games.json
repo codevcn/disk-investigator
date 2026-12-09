@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "rule_id": "gaming.xbox.v1",
+  "ecosystem": "Xbox & Microsoft Store Games",
+  "capability_id": "gaming.xbox",
+  "domain": "gaming",
+  "owner_app": "xbox_games",
+  "mode": "investigation_only",
+  "budget": {
+    "max_depth": 3,
+    "max_entries": 15000,
+    "max_candidates": 40,
+    "timeout_sec": 5.0
+  },
+  "targets": [
+    {
+      "name": "xbox_gaming_app_local",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "Packages\\Microsoft.GamingApp_*",
+      "artifact_type": "xbox_app_data",
+      "category": "game_cache",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "MEDIUM",
+      "regenerability": "PARTIAL",
+      "recovery_cost": "MEDIUM",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "Xbox PC app container cache and metadata; manage via Xbox App or Windows Settings (investigation-only)"
+    },
+    {
+      "name": "xbox_app_legacy_local",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "Packages\\Microsoft.XboxApp_*",
+      "artifact_type": "xbox_app_data",
+      "category": "game_cache",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "MEDIUM",
+      "regenerability": "PARTIAL",
+      "recovery_cost": "MEDIUM",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "Legacy Xbox Console Companion container data (investigation-only)"
+    }
+  ]
+}

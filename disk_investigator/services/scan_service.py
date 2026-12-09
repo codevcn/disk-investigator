@@ -111,6 +111,7 @@ class ScanService:
         summary = {
             "root_path": canon_path,
             "total_bytes": root_node.logical_bytes,
+            "allocated_bytes": root_node.allocated_bytes,
             "total_nodes": total_nodes,
             "inaccessible_count": inacc_count,
             "reparse_points_count": reparse_count,
@@ -234,11 +235,13 @@ class ScanService:
                                     kind = NodeKind.OTHER
 
                                 file_sz = 0
+                                alloc_sz = None
                                 mtime = None
                                 try:
                                     st = entry.stat(follow_symlinks=False)
                                     if kind == NodeKind.FILE:
-                                        file_sz = st.st_size
+                                        from ..backends.native_windows import get_file_size_pair
+                                        file_sz, alloc_sz = get_file_size_pair(entry.path, st)
                                     mtime = st.st_mtime
                                 except (OSError, PermissionError):
                                     pass
@@ -250,8 +253,8 @@ class ScanService:
                                         name=entry.name,
                                         kind=kind,
                                         logical_bytes=file_sz,
-                                        allocated_bytes=None,
-                                        size_semantics=SizeSemantics.APPARENT if kind == NodeKind.FILE else SizeSemantics.ESTIMATED,
+                                        allocated_bytes=alloc_sz,
+                                        size_semantics=SizeSemantics.ALLOCATED if kind == NodeKind.FILE else SizeSemantics.ESTIMATED,
                                         mtime=mtime,
                                         source_backend=BackendKind.NATIVE,
                                         scan_status=ScanStatus.COMPLETE,

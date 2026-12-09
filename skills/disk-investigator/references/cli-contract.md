@@ -11,8 +11,11 @@ Global flags:
 ## Read-Only Subcommands
 - `doctor`: inspects Windows runtime environment, COM/DPAPI readiness, Recycle Bin bitbucket availability, and optional `dust` binary status.
 - `discover-capabilities`: runs read-only registry/filesystem/PATH probes for supported apps and ecosystems.
-- `investigate [path]`: executes `CapabilityDiscovery` + all applicable detectors (including the 13 bundled JSON declarative rules in `disk_investigator/rules/`), correlates overlapping findings conservatively, and enforces `ArtifactPolicyEngine`.
-- `overview [drive] [--backend dust|native] [--deep]`: drive-level usage summary.
+- `investigate [path] [--summary] [--top N] [--domain <name>]`: executes `CapabilityDiscovery` + all applicable detectors (21 bundled JSON declarative rules in `disk_investigator/rules/` + legacy & Windows OS/launcher read-only detectors), correlates overlapping findings conservatively, and enforces `ArtifactPolicyEngine`.
+  - `--summary`: emits `summary_mode: true`, compact capability metadata, domain/action/category totals, and top `N` (default `15`) largest artifacts without verbose `evidence[]` or `detector_runs[]` (~90% token reduction).
+  - `--top N`: sorts matching artifacts descending by size and caps `artifacts[]` to top `N` entries (`truncated`, `returned_artifacts_count`, `total_artifacts_count`).
+  - `--domain <name>`: filters returned artifacts & scoped aggregations (`system`, `browser`, `office`, `creator`, `streaming`, `gaming`, `developer`, `ai_ml`, `general`; repeatable or comma-separated).
+- `overview [drive] [--backend dust|native] [--deep]`: drive-level usage summary (multi-threaded Win32 scanner with `GetCompressedFileSizeW` `allocated_bytes`, uncapped traversal, and non-hydrating cloud/reparse safety).
 - `scan <path> [-d N] [-n N] [-D] [--min-size N]`: directory usage breakdown.
 - `drilldown <path> [-d N]`: focused directory inspection.
 

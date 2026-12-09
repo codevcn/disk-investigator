@@ -16,7 +16,7 @@ An autonomous filesystem investigation and safe storage cleanup harness designed
 
 > **⚠️ Pre-release — Restricted Preview (`v3.0.0`)**: This public preview is limited to **read-only storage investigation, classification, cryptographically signed cleanup planning, and authorization/dry-run validation**. No destructive cleanup action (Recycle Bin or `docker`/`npm`/`pip` purge) is enabled in public preview binaries pending isolated Windows 11 VM verification (`PV01–PV05`). Not distributed via stable automatic updates (`Latest` stable remains `v2.5.1`).
 
-Transformed into **Disk Investigator (`v3.0.0` — Unified Identity & Restricted Preview)**, covering 8 major software domains and 13 additional declarative ecosystems (**Firefox**, **Brave**, **CocCoc**, **JetBrains**, plus strictly `INVESTIGATION_ONLY` diagnostics for **Gradle**, **Maven**, **NuGet**, **Go**, **Android SDK**, **Android AVD**, **Claude Code**, **Codex**, and **Antigravity**).
+Transformed into **Disk Investigator (`v3.0.0` — Unified Identity & Restricted Preview)**, covering 8 major software domains, **21 declarative ecosystems** (**Firefox**, **Brave**, **CocCoc**, **JetBrains**, plus strictly `INVESTIGATION_ONLY` diagnostics for **WSL2**, **MSIX Packages**, **Gradle**, **Maven**, **NuGet**, **Go**, **Android SDK**, **Android AVD**, **Rust**, **uv**, **pnpm**, **Epic Games**, **Riot Games**, **Xbox Games**, **Claude Code**, **Codex**, and **Antigravity**), and read-only Windows OS bloat auditing (`Windows.old`, `SoftwareDistribution\Download`, `hiberfil.sys`, `pagefile.sys`).
 
 Instead of a traditional black-box cleaner that blindly wipes files without context, **Disk Investigator** enforces a human-in-the-loop, auditable storage optimization pipeline:
 
@@ -52,13 +52,13 @@ $$\text{Capabilities} \longrightarrow \text{Investigation} \longrightarrow \text
 
 | Domain | Cleanable Ephemeral Caches (TYPED_CLEANUP / RECYCLE) | Strictly Protected User Data (BLOCK / REVIEW_ONLY) |
 |---|---|---|
-| **System** | `%TEMP%` (>24h stale), `%LOCALAPPDATA%\Temp` | `%WINDIR%\System32`, System crash dumps (REVIEW_ONLY) |
-| **Browser** | Chrome & Edge `Cache`, `Code Cache`, `GPUCache` | `History`, `Login Data`, `Cookies`, `Bookmarks`, `Sessions` (BLOCK) |
+| **System** | `%TEMP%` (>24h stale), `%LOCALAPPDATA%\Temp` | `hiberfil.sys`, `pagefile.sys`, `Windows.old`, `%WINDIR%\SoftwareDistribution\Download`, `WSL2 ext4.vhdx`, MSIX `Packages\*`, Crash dumps (`BLOCK` / `REVIEW_ONLY`) |
+| **Browser** | Chrome, Edge, **Firefox**, **Brave**, **CocCoc** `Cache` / `cache2` / `GPUCache` | `History`, `Login Data`, `Cookies`, `Bookmarks`, `places.sqlite`, `Sessions` (BLOCK) |
 | **Office** | Office File Cache, Teams `Cache` / `blob_storage` | Outlook `.pst` (BLOCK), `.ost` offline mailbox (REVIEW_ONLY) |
 | **Creator** | Premiere Media Cache, After Effects Disk Cache, CapCut cache, DaVinci `CacheClip` | Original video footage, `.prproj`, `.aep`, `.resolve` project DBs (BLOCK) |
 | **Streaming** | OBS Studio `logs`, `crashes` | OBS stream recordings (`.mkv`, `.mp4`, `.flv`) (BLOCK) |
-| **Gaming** | Steam Vulkan/DX `shadercache`, unfinished downloads | Steam installed games (`steamapps\common\*`), saves, mods (REVIEW_ONLY) |
-| **Developer** | `node_modules` (with lockfile), `.venv`, cargo `target`, `.next`, `__pycache__` | Source code, uncommitted git trees, Docker `ext4.vhdx` (BLOCK) |
+| **Gaming** | Steam Vulkan/DX `shadercache`, unfinished downloads | Steam, **Epic Games**, **Riot Games**, **Xbox Games** installs & launcher caches (`REVIEW_ONLY`) |
+| **Developer** | `node_modules` (with lockfile), `.venv`, JetBrains caches, cargo `target`, `.next`, `__pycache__` | Source code, Docker/WSL2 `ext4.vhdx` (`BLOCK`); **Rust**, **uv**, **pnpm**, **Gradle**, **Maven**, **NuGet**, **Go**, **Android SDK/AVD** (`INVESTIGATION_ONLY`) |
 | **AI / ML** | (None silently deleted) | Ollama model weights, HuggingFace model cache (REVIEW_ONLY) |
 | **Healthcare** | (None) | DICOM medical scans (`.dcm`, `.dicom`, DICM header) (BLOCK) |
 
@@ -354,6 +354,23 @@ python -m disk_investigator doctor
     "recommendation": "Ready for high-speed scanning with DustBackend."
   }
 }
+```
+
+---
+
+### 1b. `investigate` - Token-Efficient Multi-Domain Storage Audit
+
+Runs `CapabilityDiscovery`, 21 JSON declarative rules, Windows OS bloat auditing (`WindowsSystemBloatDetector`), and gaming/developer/creator/office detectors with fail-closed policy hardening.
+
+```powershell
+# Token-efficient AI Agent mode (~90% smaller JSON: totals + top 15 largest findings)
+disk-investigator.exe --compact investigate --summary
+
+# Domain-filtered top-N view
+disk-investigator.exe --compact investigate --summary --top 10 --domain system --domain developer
+
+# Full detailed forensic output
+disk-investigator.exe investigate "C:\"
 ```
 
 ---

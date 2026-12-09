@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "rule_id": "gaming.epic.v1",
+  "ecosystem": "Epic Games Launcher",
+  "capability_id": "gaming.epic",
+  "domain": "gaming",
+  "owner_app": "epic_games",
+  "mode": "investigation_only",
+  "budget": {
+    "max_depth": 4,
+    "max_entries": 15000,
+    "max_candidates": 40,
+    "timeout_sec": 5.0
+  },
+  "targets": [
+    {
+      "name": "epic_launcher_webcache",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "EpicGamesLauncher\\Saved\\webcache*",
+      "artifact_type": "epic_webcache",
+      "category": "game_cache",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "LOW",
+      "regenerability": "FULL",
+      "recovery_cost": "LOW",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "Epic Games Launcher Chromium web cache (investigation-only)"
+    },
+    {
+      "name": "epic_launcher_logs",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "EpicGamesLauncher\\Saved\\Logs",
+      "artifact_type": "epic_logs",
+      "category": "log",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "LOW",
+      "regenerability": "FULL",
+      "recovery_cost": "LOW",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "Epic Games Launcher diagnostic logs (investigation-only)"
+    }
+  ]
+}

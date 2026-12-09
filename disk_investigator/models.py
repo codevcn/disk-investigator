@@ -332,9 +332,10 @@ class StorageArtifact:
     evidence: List[Evidence] = field(default_factory=list)
     measurement_complete: bool = True
     measurement_warnings: List[str] = field(default_factory=list)
+    allocated_bytes: Optional[int] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        out: Dict[str, Any] = {
             "artifact_id": self.artifact_id,
             "path": self.path,
             "canonical_path": self.canonical_path,
@@ -375,6 +376,9 @@ class StorageArtifact:
             "measurement_warnings": list(self.measurement_warnings),
             "evidence": [e.to_dict() if isinstance(e, Evidence) else e for e in self.evidence],
         }
+        if self.allocated_bytes is not None:
+            out["allocated_bytes"] = int(self.allocated_bytes)
+        return out
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> StorageArtifact:
@@ -408,6 +412,7 @@ class StorageArtifact:
             evidence=evidence_list,
             measurement_complete=bool(data.get("measurement_complete", True)),
             measurement_warnings=list(data.get("measurement_warnings", []) or []),
+            allocated_bytes=data.get("allocated_bytes"),
         )
 
 

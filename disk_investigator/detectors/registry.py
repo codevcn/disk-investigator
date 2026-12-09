@@ -100,16 +100,17 @@ def create_default_registry() -> DetectorRegistry:
     from .ai_ml import HuggingFaceCacheDetector, OllamaModelDetector
     from .browser import ChromiumBrowserDetector
     from .creator import AdobeCreatorDetector, CapCutDetector, DaVinciResolveDetector
-    from .gaming import SteamGamingDetector
+    from .gaming import LauncherGamingDetector, SteamGamingDetector
     from .general import DicomMedicalDetector
     from .office import OfficeCacheDetector, OutlookStorageDetector, TeamsCacheDetector
     from .rule_engine import DeclarativeRuleDetector
     from .streaming import OBSStudioDetector
-    from .system import CrashDumpDetector, UserTempDetector
+    from .system import CrashDumpDetector, UserTempDetector, WindowsSystemBloatDetector
 
     default_detectors: List[Detector] = [
         UserTempDetector(),
         CrashDumpDetector(),
+        WindowsSystemBloatDetector(),
         ChromiumBrowserDetector(),
         OutlookStorageDetector(),
         OfficeCacheDetector(),
@@ -119,6 +120,7 @@ def create_default_registry() -> DetectorRegistry:
         CapCutDetector(),
         OBSStudioDetector(),
         SteamGamingDetector(),
+        LauncherGamingDetector(),
         DeveloperStorageDetector(),
         DockerStorageDetector(),
         LargeFilesStorageDetector(),

@@ -46,6 +46,8 @@ class CapabilityDiscovery:
             self._discover_firefox,
             self._discover_brave,
             self._discover_coccoc,
+            self._discover_wsl2,
+            self._discover_msix_packages,
             self._discover_outlook,
             self._discover_teams,
             self._discover_premiere,
@@ -54,6 +56,9 @@ class CapabilityDiscovery:
             self._discover_capcut,
             self._discover_obs_studio,
             self._discover_steam,
+            self._discover_epic,
+            self._discover_riot,
+            self._discover_xbox,
             self._discover_docker,
             self._discover_vscode,
             self._discover_jetbrains,
@@ -65,6 +70,9 @@ class CapabilityDiscovery:
             self._discover_go,
             self._discover_android_sdk,
             self._discover_android_avd,
+            self._discover_rust,
+            self._discover_uv,
+            self._discover_pnpm,
             self._discover_claude_code,
             self._discover_codex,
             self._discover_antigravity,
@@ -698,6 +706,101 @@ class CapabilityDiscovery:
                 ("USERPROFILE", (".gemini", "config")),
             ),
             exe_names=("agy", "agy.cmd"),
+        )
+
+    def _discover_wsl2(self) -> Optional[Capability]:
+        return self._discover_ecosystem(
+            capability_id="system.wsl2",
+            label="WSL2",
+            reg_queries=("Windows Subsystem for Linux",),
+            dir_specs=(
+                ("LOCALAPPDATA", ("WSL",)),
+                ("LOCALAPPDATA", ("Docker", "wsl")),
+            ),
+            exe_names=("wsl", "wsl.exe"),
+        )
+
+    def _discover_msix_packages(self) -> Optional[Capability]:
+        return self._discover_ecosystem(
+            capability_id="system.msix_packages",
+            label="MSIX / Microsoft Store Packages",
+            reg_queries=(),
+            dir_specs=(("LOCALAPPDATA", ("Packages",)),),
+            exe_names=(),
+        )
+
+    def _discover_rust(self) -> Optional[Capability]:
+        return self._discover_ecosystem(
+            capability_id="developer.rust",
+            label="Rust Toolchain",
+            reg_queries=(),
+            dir_specs=(
+                ("USERPROFILE", (".cargo",)),
+                ("USERPROFILE", (".rustup",)),
+            ),
+            exe_names=("cargo", "cargo.exe", "rustup", "rustup.exe"),
+        )
+
+    def _discover_uv(self) -> Optional[Capability]:
+        return self._discover_ecosystem(
+            capability_id="developer.uv",
+            label="uv Package Manager",
+            reg_queries=(),
+            dir_specs=(
+                ("LOCALAPPDATA", ("uv",)),
+                ("USERPROFILE", (".cache", "uv")),
+                ("APPDATA", ("uv",)),
+            ),
+            exe_names=("uv", "uv.exe"),
+        )
+
+    def _discover_pnpm(self) -> Optional[Capability]:
+        return self._discover_ecosystem(
+            capability_id="developer.pnpm",
+            label="pnpm Package Manager",
+            reg_queries=(),
+            dir_specs=(
+                ("LOCALAPPDATA", ("pnpm",)),
+                ("LOCALAPPDATA", ("pnpm-store",)),
+                ("USERPROFILE", (".pnpm-store",)),
+            ),
+            exe_names=("pnpm", "pnpm.cmd", "pnpm.exe"),
+        )
+
+    def _discover_epic(self) -> Optional[Capability]:
+        return self._discover_ecosystem(
+            capability_id="gaming.epic",
+            label="Epic Games",
+            reg_queries=("Epic Games Launcher", "Epic Games"),
+            dir_specs=(
+                ("LOCALAPPDATA", ("EpicGamesLauncher",)),
+                ("PROGRAMDATA", ("Epic", "EpicGamesLauncher")),
+                ("ProgramFiles", ("Epic Games",)),
+            ),
+            exe_names=("EpicGamesLauncher.exe",),
+        )
+
+    def _discover_riot(self) -> Optional[Capability]:
+        return self._discover_ecosystem(
+            capability_id="gaming.riot",
+            label="Riot Games",
+            reg_queries=("Riot Client", "VALORANT", "League of Legends"),
+            dir_specs=(
+                ("LOCALAPPDATA", ("Riot Games",)),
+                ("PROGRAMDATA", ("Riot Games",)),
+            ),
+            exe_names=("RiotClientServices.exe",),
+        )
+
+    def _discover_xbox(self) -> Optional[Capability]:
+        return self._discover_ecosystem(
+            capability_id="gaming.xbox",
+            label="Xbox PC Games",
+            reg_queries=("Xbox", "Microsoft.GamingApp"),
+            dir_specs=(
+                ("ProgramFiles", ("ModifiableWindowsApps",)),
+            ),
+            exe_names=(),
         )
 
     def _discover_node(self) -> Optional[Capability]:

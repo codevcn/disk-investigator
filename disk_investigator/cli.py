@@ -15,7 +15,7 @@ from . import __version__
 from .capabilities import get_doctor_report
 from .cleanup import PlanGenerator, SafeExecutor
 from .detectors import DeveloperDetector, DockerDetector, LargeFilesDetector
-from .models import BackendKind
+from .models import ArtifactDomain, BackendKind
 from .services import DrilldownService, ScanService
 from .updates import BackgroundRefreshManager, UpdateCacheManager, UpdateEngine, UpdateState
 from .version_checker import check_for_updates, notify_if_update_available
@@ -100,6 +100,23 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         default=".",
         help="Target directory to investigate (default: current directory)",
+    )
+    inv_parser.add_argument(
+        "--summary",
+        action="store_true",
+        help="Return token-efficient summary JSON for AI Agents (aggregations + compact top artifacts without verbose evidence arrays)",
+    )
+    inv_parser.add_argument(
+        "--top",
+        type=int,
+        default=None,
+        help="Limit returned artifacts to top N largest items (defaults to 15 when --summary is set)",
+    )
+    inv_parser.add_argument(
+        "--domain",
+        action="append",
+        default=None,
+        help="Filter returned artifacts by domain (repeatable or comma-separated, e.g. --domain developer --domain gaming)",
     )
 
     # Command: overview
@@ -359,10 +376,43 @@ def main(args: Optional[List[str]] = None) -> int:
         if parsed.command == "investigate":
             from .path_policy import canonicalize_path
             from .services.investigation_service import InvestigationService
+
+            if parsed.top is not None and parsed.top < 0:
+                _error_exit("--top must be a non-negative integer.", code=1, pretty=pretty)
+
+            domains_list: Optional[List[str]] = None
+            if parsed.domain:
+                valid_domains = {d.value for d in ArtifactDomain}
+                normalized_domains: List[str] = []
+                for raw_item in parsed.domain:
+                    for part in str(raw_item).split(","):
+                        d_clean = part.strip().lower()
+                        if not d_clean:
+                            continue
+                        if d_clean not in valid_domains:
+                            _error_exit(
+                                f"Invalid --domain '{d_clean}'. Valid domains: {', '.join(sorted(valid_domains))}",
+                                code=1,
+                                pretty=pretty,
+                            )
+                        if d_clean not in normalized_domains:
+                            normalized_domains.append(d_clean)
+                domains_list = normalized_domains or None
+
             svc = InvestigationService()
             target_p = canonicalize_path(parsed.path)
             res = svc.investigate(target_path=target_p)
-            _json_output({"status": "success", "investigation": res.to_dict()}, pretty=pretty)
+            _json_output(
+                {
+                    "status": "success",
+                    "investigation": res.to_dict(
+                        summary=bool(parsed.summary),
+                        top_n=parsed.top,
+                        domains=domains_list,
+                    ),
+                },
+                pretty=pretty,
+            )
             return 0
 
         if parsed.command == "check-update":

@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "rule_id": "developer.pnpm.v1",
+  "ecosystem": "pnpm Content-Addressable Store",
+  "capability_id": "developer.pnpm",
+  "domain": "developer",
+  "owner_app": "pnpm",
+  "mode": "investigation_only",
+  "budget": {
+    "max_depth": 4,
+    "max_entries": 20000,
+    "max_candidates": 40,
+    "timeout_sec": 6.0
+  },
+  "targets": [
+    {
+      "name": "pnpm_store_local",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "pnpm\\store",
+      "artifact_type": "pnpm_store",
+      "category": "dependency",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "LOW",
+      "regenerability": "FULL",
+      "recovery_cost": "MEDIUM",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "pnpm global content-addressable store; remove unreferenced packages safely via 'pnpm store prune' (never raw delete because active repos hardlink into this store)"
+    },
+    {
+      "name": "pnpm_store_alt",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "pnpm-store",
+      "artifact_type": "pnpm_store",
+      "category": "dependency",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "LOW",
+      "regenerability": "FULL",
+      "recovery_cost": "MEDIUM",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "pnpm legacy store; manage via 'pnpm store prune' (investigation-only)"
+    },
+    {
+      "name": "pnpm_cache_local",
+      "base_token": "LOCAL_APP_DATA",
+      "pattern": "pnpm-cache",
+      "artifact_type": "pnpm_metadata_cache",
+      "category": "cache",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "LOW",
+      "regenerability": "FULL",
+      "recovery_cost": "LOW",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "pnpm package metadata cache (investigation-only)"
+    },
+    {
+      "name": "pnpm_store_home",
+      "base_token": "USER_HOME",
+      "pattern": ".pnpm-store",
+      "artifact_type": "pnpm_store",
+      "category": "dependency",
+      "recommended_action": "REVIEW_ONLY",
+      "user_data_probability": "LOW",
+      "regenerability": "FULL",
+      "recovery_cost": "MEDIUM",
+      "confidence": "HIGH",
+      "target_kind": "dir",
+      "description": "pnpm home store; prune unreferenced files via 'pnpm store prune' (investigation-only)"
+    }
+  ]
+}

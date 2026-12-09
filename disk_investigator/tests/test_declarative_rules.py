@@ -87,7 +87,7 @@ class TestDeclarativeRuleEngineAndEcosystems(unittest.TestCase):
     def test_bundled_rules_load_cleanly_all_13_ecosystems(self):
         report = load_rules_from_dir(get_bundled_rules_dir())
         self.assertEqual(report.errors, [], f"Bundled rule errors: {report.errors}")
-        self.assertEqual(len(report.rules), 13)
+        self.assertEqual(len(report.rules), 21)
         caps = {r.capability_id for r in report.rules}
         expected = {
             "browser.firefox",
@@ -100,6 +100,14 @@ class TestDeclarativeRuleEngineAndEcosystems(unittest.TestCase):
             "developer.go",
             "developer.android_sdk",
             "developer.android_avd",
+            "developer.rust",
+            "developer.uv",
+            "developer.pnpm",
+            "system.wsl2",
+            "system.msix_packages",
+            "gaming.epic",
+            "gaming.riot",
+            "gaming.xbox",
             "ai_agent.claude_code",
             "ai_agent.codex",
             "ai_agent.antigravity",
@@ -747,6 +755,115 @@ class TestDeclarativeRuleEngineAndEcosystems(unittest.TestCase):
         )
         self.assertTrue(len(arts_jb_ok) >= 1)
         self.assertTrue(all(a.recommended_action == RecommendedAction.REVIEW_ONLY for a in arts_jb_ok))
+
+    def test_extended_investigation_only_ecosystems_and_windows_bloat_and_gaming(self):
+        from disk_investigator.detectors.gaming import LauncherGamingDetector
+        from disk_investigator.detectors.system import WindowsSystemBloatDetector
+
+        # 1. Declarative rule fixtures for the 8 added investigation-only ecosystems
+        new_rule_fixtures = [
+            (self.local_app, "Packages\\Canonical.Ubuntu_79rhkp1fndgsc\\LocalState\\ext4.vhdx", "system.wsl2", RecommendedAction.BLOCK),
+            (self.local_app, "Packages\\Contoso.HugeStoreApp_123\\LocalCache\\big.dat", "system.msix_packages", RecommendedAction.REVIEW_ONLY),
+            (self.user_home, ".cargo\\registry\\cache\\crate.crate", "developer.rust", RecommendedAction.REVIEW_ONLY),
+            (self.user_home, ".cargo\\credentials.toml", "developer.rust", RecommendedAction.BLOCK),
+            (self.local_app, "uv\\cache\\wheels\\demo.whl", "developer.uv", RecommendedAction.REVIEW_ONLY),
+            (self.local_app, "pnpm\\store\\v3\\files\\pkg.tgz", "developer.pnpm", RecommendedAction.REVIEW_ONLY),
+            (self.local_app, "EpicGamesLauncher\\Saved\\webcache\\data.bin", "gaming.epic", RecommendedAction.REVIEW_ONLY),
+            (self.local_app, "Riot Games\\Riot Client\\Logs\\client.log", "gaming.riot", RecommendedAction.REVIEW_ONLY),
+            (self.local_app, "Packages\\Microsoft.GamingApp_8wekyb3d8bbwe\\LocalState\\meta.bin", "gaming.xbox", RecommendedAction.REVIEW_ONLY),
+        ]
+        for root, rel, _, _ in new_rule_fixtures:
+            self._write_dummy_file(root, rel, 2048)
+
+        det = DeclarativeRuleDetector()
+        ctx = DetectionContext(target_path=str(self.user_home), env=self.hermetic_env)
+        artifacts = ArtifactPolicyEngine.evaluate_all(det.detect(ctx))
+
+        by_cap = {}
+        for a in artifacts:
+            by_cap.setdefault(a.capability_id, []).append(a)
+
+        for _, _, cap_id, expected_action in new_rule_fixtures:
+            self.assertIn(cap_id, by_cap, f"Missing detection for {cap_id}")
+            self.assertTrue(
+                any(a.recommended_action == expected_action for a in by_cap[cap_id]),
+                f"Expected action {expected_action} in {cap_id}: {[(a.path, a.recommended_action) for a in by_cap[cap_id]]}",
+            )
+
+        # Ensure Xbox GamingApp is NOT double-emitted under system.msix_packages
+        msix_paths = [a.canonical_path.lower() for a in by_cap.get("system.msix_packages", [])]
+        self.assertFalse(any("microsoft.gamingapp_" in p for p in msix_paths))
+
+        # 2. WindowsSystemBloatDetector + LauncherGamingDetector on isolated fake system drive
+        fake_sys_drive = self.base / "FakeSysDrive"
+        fake_win = fake_sys_drive / "Windows"
+        self._write_dummy_file(fake_sys_drive, "Windows.old\\Users\\old.dat", 4096)
+        self._write_dummy_file(fake_win, "SoftwareDistribution\\Download\\update.cab", 8192)
+        self._write_dummy_file(fake_sys_drive, "hiberfil.sys", 16384)
+        self._write_dummy_file(fake_sys_drive, "pagefile.sys", 32768)
+        self._write_dummy_file(self.prog_data, "Epic\\EpicGamesLauncher\\VaultCache\\asset.pak", 4096)
+        self._write_dummy_file(self.prog_files, "Epic Games\\Fortnite\\pak0.pak", 8192)
+        self._write_dummy_file(fake_sys_drive, "Riot Games\\VALORANT\\live.pak", 8192)
+        self._write_dummy_file(fake_sys_drive, "XboxGames\\Starfield\\content.bin", 16384)
+
+        sandbox_env = dict(self.hermetic_env)
+        sandbox_env["SystemDrive"] = str(fake_sys_drive)
+        sandbox_env["SystemRoot"] = str(fake_win)
+        sandbox_env["ProgramFiles"] = str(self.prog_files)
+        sandbox_env["ProgramFiles(x86)"] = str(self.base / "Program Files (x86)")
+        sandbox_env["DISK_INVESTIGATOR_FORCE_SYSTEM_BLOAT"] = "1"
+        sb_ctx = DetectionContext(target_path=str(fake_sys_drive), env=sandbox_env)
+
+        sys_arts = ArtifactPolicyEngine.evaluate_all(WindowsSystemBloatDetector().detect(sb_ctx))
+        sys_types = {a.artifact_type for a in sys_arts}
+        self.assertTrue({"windows_old", "windows_update_cache", "hibernation_file", "pagefile"}.issubset(sys_types))
+        for a in sys_arts:
+            self.assertIn(a.recommended_action, (RecommendedAction.REVIEW_ONLY, RecommendedAction.BLOCK))
+
+        game_arts = ArtifactPolicyEngine.evaluate_all(LauncherGamingDetector().detect(sb_ctx))
+        game_types = {a.artifact_type for a in game_arts}
+        self.assertTrue({"epic_vault_cache", "epic_game_install", "riot_game_install", "xbox_game_install"}.issubset(game_types))
+        for a in game_arts:
+            self.assertEqual(a.recommended_action, RecommendedAction.REVIEW_ONLY)
+
+        # None of these artifacts (even if spoofed) may enter CleanupPlan
+        all_protected = list(artifacts) + list(sys_arts) + list(game_arts)
+        plan = PlanGenerator(cache_dir=str(self.base / "plan_cache_ext")).generate_plan(str(self.user_home), all_protected)
+        self.assertEqual(len(plan.items), 0, f"Protected investigation-only items entered plan: {[i.path for i in plan.items]}")
+
+        # 3. CapabilityDiscovery covers all 8 new ecosystems cleanly
+        disc_ext = CapabilityDiscovery(
+            registry_probe=MockRegistryProbe([RegistryEntry("HKCU\\Epic", "Epic Games Launcher", "16.0")]),
+            fs_probe=MockFileSystemProbe(
+                [
+                    str(self.local_app / "WSL"),
+                    str(self.local_app / "Packages"),
+                    str(self.user_home / ".cargo"),
+                    str(self.local_app / "uv"),
+                    str(self.local_app / "pnpm"),
+                    str(self.prog_data / "Riot Games"),
+                    str(self.prog_files / "ModifiableWindowsApps"),
+                ],
+                env={
+                    **self.hermetic_env,
+                    "ProgramFiles": str(self.prog_files),
+                },
+            ),
+            exe_probe=MockExecutableProbe({}),
+        )
+        caps_ext = disc_ext.discover_all()
+        for c_id in (
+            "system.wsl2",
+            "system.msix_packages",
+            "developer.rust",
+            "developer.uv",
+            "developer.pnpm",
+            "gaming.epic",
+            "gaming.riot",
+            "gaming.xbox",
+        ):
+            self.assertIn(c_id, caps_ext, f"Missing capability discovery for {c_id}")
+            self.assertTrue(caps_ext[c_id].detected)
 
 
 if __name__ == "__main__":
