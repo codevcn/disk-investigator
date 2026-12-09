@@ -34,7 +34,7 @@ def is_kill_switch_active() -> bool:
 class UpdateCacheManager:
     """Manages update_status.json cache and last_update_result.json receipt."""
 
-    def __init__(self, base_dir: Optional[Path] = None, repo: str = "codevcn/disk-cleaner"):
+    def __init__(self, base_dir: Optional[Path] = None, repo: str = "codevcn/disk-investigator"):
         self.repo = repo
         if base_dir:
             self.updates_dir = base_dir
@@ -72,14 +72,21 @@ class UpdateCacheManager:
                 return UpdateCache(current_version=current_version, freshness=CacheFreshness.EXPIRED)
 
             if data.get("repo") != self.repo:
-                return UpdateCache(current_version=current_version, freshness=CacheFreshness.EXPIRED)
+                return UpdateCache(current_version=current_version, latest_version=current_version, repo=self.repo, freshness=CacheFreshness.EXPIRED)
+
+            cached_current_ver = str(data.get("current_version", "")).strip()
+            if not cached_current_ver or parse_semver(cached_current_ver) != parse_semver(current_version):
+                return UpdateCache(current_version=current_version, latest_version=current_version, repo=self.repo, freshness=CacheFreshness.EXPIRED)
 
             checked_at = float(data.get("checked_at", 0.0))
             now = time.time()
             if checked_at <= 0 or checked_at > now + 3600:
-                return UpdateCache(current_version=current_version, freshness=CacheFreshness.EXPIRED)
+                return UpdateCache(current_version=current_version, latest_version=current_version, repo=self.repo, freshness=CacheFreshness.EXPIRED)
 
-            latest_ver = str(data.get("latest_version", current_version)).strip()
+            latest_ver = str(data.get("latest_version", "")).strip()
+            if not latest_ver or parse_semver(latest_ver) < parse_semver(current_version):
+                return UpdateCache(current_version=current_version, latest_version=current_version, repo=self.repo, freshness=CacheFreshness.EXPIRED)
+
             release_url = str(data.get("release_url", f"https://github.com/{self.repo}/releases/latest"))
             published_at = str(data.get("published_at", ""))
 
@@ -110,14 +117,17 @@ class UpdateCacheManager:
 
     def write_cache(self, cache: UpdateCache) -> bool:
         """
-        Atomically saves UpdateCache to update_status.json using a temporary file.
+        Atomically saves UpdateCache to update_status.json using an exclusive staging file.
         """
         try:
+            from disk_investigator.lifecycle.safety import atomic_write_text
+
             self.updates_dir.mkdir(parents=True, exist_ok=True)
-            tmp_file = self.cache_file.with_suffix(f".tmp_{os.getpid()}")
-            with open(tmp_file, "w", encoding="utf-8") as f:
-                json.dump(cache.to_dict(), f, indent=2, ensure_ascii=False)
-            os.replace(str(tmp_file), str(self.cache_file))
+            atomic_write_text(
+                self.cache_file,
+                json.dumps(cache.to_dict(), indent=2, ensure_ascii=False),
+                trusted_root=self.cache_file.parent,
+            )
             return True
         except Exception:
             return False
@@ -152,13 +162,16 @@ class UpdateCacheManager:
             return None
 
     def write_receipt(self, receipt: UpdateReceipt) -> bool:
-        """Atomically writes UpdateReceipt to last_update_result.json."""
+        """Atomically writes UpdateReceipt to last_update_result.json using an exclusive staging file."""
         try:
+            from disk_investigator.lifecycle.safety import atomic_write_text
+
             self.updates_dir.mkdir(parents=True, exist_ok=True)
-            tmp_file = self.receipt_file.with_suffix(f".tmp_{os.getpid()}")
-            with open(tmp_file, "w", encoding="utf-8") as f:
-                json.dump(receipt.to_dict(), f, indent=2, ensure_ascii=False)
-            os.replace(str(tmp_file), str(self.receipt_file))
+            atomic_write_text(
+                self.receipt_file,
+                json.dumps(receipt.to_dict(), indent=2, ensure_ascii=False),
+                trusted_root=self.receipt_file.parent,
+            )
             return True
         except Exception:
             return False

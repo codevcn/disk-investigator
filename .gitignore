@@ -8,13 +8,18 @@ __pycache__/
 *.spec
 build/
 dist/
+/disk-investigator/
 _pyinstaller_work/
 _pyinstaller_dist/
 _pyinstaller_installer_work/
 _pyinstaller_installer_dist/
+_pyinstaller_uninstaller_work/
+_pyinstaller_uninstaller_dist/
 *.rollback
 SHA256SUMS.txt
 build_info.json
+build_provenance.json
+disk-investigator-runtime.zip
 
 # Standalone Windows Binaries (Distributed via GitHub Releases)
 *.exe

@@ -1,11 +1,11 @@
-# Disk Investigator v2.6.0 CLI & Plan Contract
+# Disk Investigator v3.0.0 CLI & Plan Contract
 
 ## Executable Forms
-- Compiled Windows CLI: `disk_investigator.exe <subcommand>` (no Python installation needed)
+- Compiled Windows CLI: `disk-investigator.exe <subcommand>` (no Python installation needed)
 - Source checkout: `python -m disk_investigator <subcommand>`
 
 Global flags:
-- `--version`: prints current semantic version (`2.6.0`).
+- `--version`: prints current semantic version (`3.0.0`).
 - `--compact`: emits compact JSON without whitespace indentation.
 
 ## Read-Only Subcommands
@@ -28,7 +28,7 @@ Global flags:
     1. Acquires cross-process OS execution lock.
     2. Verifies Schema v3, HMAC signature, expiry, central policy, and NTFS identity/fingerprint snapshot.
     3. Opens native Tkinter human approval dialog (`Disk Investigator - Cleanup Authorization`).
-    4. Dispatches verified actions: in `v2.6.0` public pre-release (`Restricted Preview`), destructive COM `IFileOperation` recycle actions are refused with `RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION` (`FAILED`, exit `1`) pending isolated VM verification (`PV01–PV05`), and global CLI purges (`docker`/`npm`/`pip`) fail closed (`DOCKER_PRUNE_SCOPE_UNVERIFIED` / `CLI_PURGE_SCOPE_UNVERIFIED`).
+    4. Dispatches verified actions: in `v3.0.0` public pre-release (`Restricted Preview`), destructive COM `IFileOperation` recycle actions are refused with `RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION` (`FAILED`, exit `1`) pending isolated VM verification (`PV01–PV05`), and global CLI purges (`docker`/`npm`/`pip`) fail closed (`DOCKER_PRUNE_SCOPE_UNVERIFIED` / `CLI_PURGE_SCOPE_UNVERIFIED`).
     5. Emits valid JSON on `stdout` across **all** `execute-plan` exit codes (agents MUST parse `stdout` JSON even when exit code != `0`; `argparse` CLI syntax errors remain exit `2` on `stderr`):
        - `0`: `"dry_run"` (`DRY_RUN`, all requested items valid) or `"success"` (`SUCCESS`)
        - `1`: `"failed"` (`FAILED` — includes malformed, missing, expired, or tampered `execute-plan` errors even under dry-run)

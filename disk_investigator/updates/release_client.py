@@ -16,7 +16,7 @@ from typing import Dict, Optional
 
 from .models import ReleaseAsset, ReleaseInfo, parse_semver
 
-DEFAULT_REPO = "codevcn/disk-cleaner"
+DEFAULT_REPO = "codevcn/disk-investigator"
 DEFAULT_USER_AGENT = "disk-investigator-release-client"
 
 

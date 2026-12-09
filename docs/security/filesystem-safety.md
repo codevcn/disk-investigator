@@ -1,4 +1,4 @@
-# Filesystem Safety & NTFS Verification (v2.6.0)
+# Filesystem Safety & NTFS Verification (v3.0.0)
 
 ## 1. Path Normalization & Boundary Refusals
 - All candidate paths undergo Win32 canonicalization (`canonicalize_path` resolving Windows 8.3 short aliases and normalized case/slashes).

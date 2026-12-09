@@ -17,6 +17,11 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
+from ..lifecycle.safety import (
+    acquire_lifecycle_lease,
+    strict_release_update_lock,
+    transfer_lifecycle_lease,
+)
 from .background_refresh import BackgroundRefreshManager
 from .cache import UpdateCacheManager, is_kill_switch_active
 from .checksum import parse_sha256sums_manifest, verify_sha256_checksum
@@ -82,66 +87,22 @@ class UpdateEngine:
 
     def acquire_update_lock(self, update_id: Optional[str] = None) -> bool:
         """
-        Acquires atomic lock for staging updates.
-        Validates PID liveness of existing lock owner and recovers stale locks.
-        Enforces tri-state safety:
-          - RUNNING: lock is actively held, NEVER recover regardless of age.
-          - UNKNOWN: fail-closed within active safety window (<10m).
-          - EXITED: safe to recover lock immediately.
+        Acquires unified atomic lock for staging updates via shared OS-guarded safety module.
+        Strictly fail-closed on RUNNING, UNKNOWN, malformed, or invalid-PID locks regardless of age.
         """
         try:
-            self.cache_mgr.updates_dir.mkdir(parents=True, exist_ok=True)
-            now = time.time()
-            if self.update_lock_file.exists():
-                try:
-                    lock_data = json.loads(self.update_lock_file.read_text(encoding="utf-8"))
-                    owner_pid = lock_data.get("owner_pid")
-                    lock_time = float(lock_data.get("time", 0.0))
-
-                    if owner_pid:
-                        pid_state = check_pid_state(owner_pid)
-                        if pid_state == PidWaitState.RUNNING:
-                            # Living owner actively running: NEVER expire solely due to age!
-                            return False
-                        elif pid_state == PidWaitState.UNKNOWN:
-                            # Fail-closed within active safety window
-                            if now - lock_time < UPDATE_LOCK_TIMEOUT_SECONDS:
-                                return False
-                            self.update_lock_file.unlink(missing_ok=True)
-                        elif pid_state == PidWaitState.EXITED:
-                            # Owner is dead -> safely recover lock
-                            self.update_lock_file.unlink(missing_ok=True)
-                    else:
-                        if now - lock_time < UPDATE_LOCK_TIMEOUT_SECONDS:
-                            return False
-                        self.update_lock_file.unlink(missing_ok=True)
-                except Exception:
-                    try:
-                        if now - self.update_lock_file.stat().st_mtime < UPDATE_LOCK_TIMEOUT_SECONDS:
-                            return False
-                        self.update_lock_file.unlink(missing_ok=True)
-                    except Exception:
-                        return False
-
-            effective_update_id = update_id or uuid.uuid4().hex
-            self._current_update_id = effective_update_id
-
-            flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
-            fd = os.open(str(self.update_lock_file), flags)
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    data = {
-                        "update_id": effective_update_id,
-                        "owner_pid": os.getpid(),
-                        "phase": "staging",
-                        "time": now,
-                    }
-                    json.dump(data, f, indent=2)
-                return True
-            except Exception:
+            lease, _err = acquire_lifecycle_lease(
+                self.update_lock_file,
+                phase="staging",
+                update_id=update_id,
+                pid_checker=check_pid_state,
+                allow_stale_timeout_recovery=False,
+                allow_malformed_stale_recovery=False,
+            )
+            if lease is None:
                 return False
-        except FileExistsError:
-            return False
+            self._current_update_id = lease.update_id
+            return True
         except Exception:
             return False
 
@@ -152,25 +113,21 @@ class UpdateEngine:
         update_id: Optional[str] = None,
     ) -> bool:
         """
-        Transfers lock ownership to the newly spawned detached installer.
-        Ensures update.lock persists throughout installer execution until installer finishes.
-        Returns True on success, False on any failure (Fail-Closed).
+        Transfers active lock ownership to the spawned detached installer under OS-backed guard.
+        Validates current ownership and path safety before atomic write.
         """
         if installer_pid <= 0:
             return False
         effective_update_id = update_id or getattr(self, "_current_update_id", None) or uuid.uuid4().hex
+        self._current_update_id = effective_update_id
         try:
-            lock_data = {
-                "update_id": effective_update_id,
-                "owner_pid": installer_pid,
-                "phase": "installer",
-                "target_version": target_version,
-                "time": time.time(),
-            }
-            tmp = self.update_lock_file.with_suffix(f".tmp_lock_{os.getpid()}")
-            tmp.write_text(json.dumps(lock_data, indent=2), encoding="utf-8")
-            os.replace(str(tmp), str(self.update_lock_file))
-            return True
+            ok, _err = transfer_lifecycle_lease(
+                self.update_lock_file,
+                expected_update_id=effective_update_id,
+                installer_pid=installer_pid,
+                target_version=target_version,
+            )
+            return ok
         except Exception:
             return False
 
@@ -180,22 +137,21 @@ class UpdateEngine:
         expected_owner_pid: Optional[int] = None,
     ) -> None:
         """
-        Releases update lock only if ownership matches expected update transaction.
-        Prevents a process from deleting another transaction's newer lock.
+        Releases update lock strictly ONLY when ownership matches expected update transaction.
+        Never performs unverified blind unlink when no ownership identity exists.
         """
+        eff_update_id = expected_update_id
+        if eff_update_id is None and expected_owner_pid is None:
+            eff_update_id = self._current_update_id
+        if eff_update_id is None and expected_owner_pid is None:
+            return
         try:
-            if not self.update_lock_file.exists():
-                return
-            if expected_update_id is not None or expected_owner_pid is not None:
-                try:
-                    data = json.loads(self.update_lock_file.read_text(encoding="utf-8"))
-                    if expected_update_id is not None and data.get("update_id") != expected_update_id:
-                        return
-                    if expected_owner_pid is not None and data.get("owner_pid") != expected_owner_pid:
-                        return
-                except Exception:
-                    return
-            self.update_lock_file.unlink(missing_ok=True)
+            strict_release_update_lock(
+                self.update_lock_file,
+                expected_update_id=eff_update_id,
+                expected_owner_pid=expected_owner_pid,
+                allow_parent_pid=False,
+            )
         except Exception:
             pass
 
@@ -286,7 +242,7 @@ class UpdateEngine:
             rel_url = cache.release_url or f"https://github.com/{self.cache_mgr.repo}/releases/tag/{tag}"
             msg = (
                 f"\n[disk-investigator] Notice: New version v{cache.latest_version} available (current: v{current_version}).\n"
-                f"[disk-investigator] Run `disk_investigator update --yes` to update.\n"
+                f"[disk-investigator] Run `disk-investigator update --yes` to update.\n"
                 f"[disk-investigator] Release: {rel_url}\n"
             )
             try:

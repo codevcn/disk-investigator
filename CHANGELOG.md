@@ -1,8 +1,25 @@
 # Changelog
 
-All notable changes to **Disk Investigator (`disk-cleaner`)** are documented in this file.
+All notable changes to **Disk Investigator** (`codevcn/disk-investigator`) are documented in this file.
 
-## [2.6.0] - 2026-12-04 — Trust & Safety Foundation (Pre-release Restricted Preview)
+> **Historical Note**: Releases `v2.6.0` and earlier were originally published under the prior repository slug (`codevcn/disk-cleaner`), legacy CLI executable (`disk_investigator.exe`), and legacy skill (`disk-cleanup`). Starting with `v3.0.0`, all active components unify under **Disk Investigator** (`codevcn/disk-investigator`).
+
+## [3.0.0] - 2026-12-07 — Unified Rebrand (`Disk Investigator`) & Transactional `v2.x` Migration (Pre-release Restricted Preview)
+
+> **Release Classification**: GitHub Pre-release (`Restricted Preview`). Not intended for GA distribution or stable auto-update promotion (`Latest` stable remains `v2.5.1`). Destructive recycle execution remains disabled (`RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION`) until independent isolated Windows 11 VM verification (`PV01–PV05`) completes.
+
+### Product Identity, Repository & Skill Unification
+- **Canonical Branding (`APP_DISPLAY_NAME = "Disk Investigator"`, version `3.0.0`)**:
+  - Migrated GitHub repository identity and updater endpoints from `codevcn/disk-cleaner` to **`codevcn/disk-investigator`** across `common.py`, `version_checker.py`, `updates/`, `update_from_github.py`, CI workflows, and documentation.
+  - Standardized standalone executables and manifest to **`disk-investigator.exe`**, **`disk-investigator-setup.exe`**, **`disk-investigator-uninstall.exe`**, and **`SHA256SUMS.txt`** while preserving Python import package `disk_investigator` (`python -m disk_investigator`), `%LOCALAPPDATA%\DiskInvestigator`, and `DISK_INVESTIGATOR_*` environment variables for user data continuity.
+  - Migrated multi-agent portable skill package from legacy `skills/disk-cleanup/` to **`skills/disk-investigator/`** (`/disk-investigator`) across Antigravity `SKILL.md`, Codex `agents/openai.yaml`, Claude Code `adapters/claude-code/SKILL.md`, and `references/*.md`.
+
+### Transactional Legacy Migration & Lifecycle Safety
+- **Fail-Closed Dual Process Guards (`installer.py`, `uninstall_core.py`, `common.py`)**: Both installer and uninstaller now verify tri-state `ProcessState` across **both** `disk-investigator.exe` and legacy `disk_investigator.exe` before any mutation.
+- **Transactional Upgrade & Ownership-Verified Cleanup**: After post-install smoke test passes (`v2.5.1`/`v2.6.0 -> v3.0.0`), the installer cleans legacy `disk_investigator.exe` and unmodified `disk-cleanup` files verified against `install_manifest.json` while strictly preserving user-modified files, untracked notes, `*.user-backup-*` backups, junctions/reparse points, and persistent app data (`plans`, `cache`, `secret.dpapi`). Missing or corrupt manifests fail closed. Failed upgrades roll back completely to a working previous installation.
+- **Preserved `v2.6.0` Security Architecture**: Byte-level preserved security-sensitive modules (`recycle_bin.py`, `file_identity.py`, `filesystem.py`, `dpapi.py`, `plan_generator.py`, `safe_executor.py`, `approval_gui.py`, `artifact_policy.py`, `detectors/rule_engine/matcher.py`), `RestrictedPreviewRecycleBackend`, and `REVIEW_ONLY` Docker/npm/pip containment.
+
+## [2.6.0] - 2026-12-04 — Trust & Safety Foundation (Historical v2.x Pre-release Restricted Preview under prior `disk-cleaner` slug)
 
 > **Release Classification**: GitHub Pre-release (`Restricted Preview`). Not intended for GA distribution or stable auto-update promotion. Destructive recycle execution is temporarily disabled (`RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION`) until independent isolated Windows 11 VM verification (`PV01–PV05`) completes.
 
@@ -35,7 +52,7 @@ All notable changes to **Disk Investigator (`disk-cleaner`)** are documented in 
   - **Bounded cache cleanup eligible (`ELIGIBLE_DECLARATIVE_CAPABILITIES`)**: `browser.firefox`, `browser.brave`, `browser.coccoc`, `developer.jetbrains` (strictly protecting bookmarks, history, logins, cookies, extensions, IDE config, plugins, and `LocalHistory`).
   - **Strictly `INVESTIGATION_ONLY` (D07 barrier)**: `developer.gradle`, `developer.maven`, `developer.nuget`, `developer.go`, `developer.android_sdk`, `developer.android_avd`, `ai_agent.claude_code`, `ai_agent.codex`, `ai_agent.antigravity`.
 
-### Portable Multi-Agent Skill & Documentation
+### Portable Multi-Agent Skill & Documentation (Historical v2.6.0 under legacy `disk-cleanup` path)
 - Refactored `skills/disk-cleanup/` into a portable multi-agent package with canonical `SKILL.md` (`v2.6.0`), `agents/openai.yaml` (`allow_implicit_invocation: false`), `adapters/claude-code/SKILL.md` (`disable-model-invocation: true`), and `references/` guides.
 - Updated `installer.py`, `uninstall_core.py`, `build_exe.py`, and `build_installer.py` to bundle `disk_investigator/rules`, Tkinter GUI support, and tracked skill assets while backing up/preserving user-modified skill files.
 - Added security & architecture specifications under `SECURITY.md` and `docs/`.

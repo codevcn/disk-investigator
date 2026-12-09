@@ -94,7 +94,7 @@ class ReleaseInfo:
 @dataclass
 class UpdateCache:
     schema_version: int = 1
-    repo: str = "codevcn/disk-cleaner"
+    repo: str = "codevcn/disk-investigator"
     current_version: str = "0.0.0"
     latest_version: str = "0.0.0"
     release_url: str = ""

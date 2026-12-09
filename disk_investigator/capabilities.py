@@ -150,7 +150,7 @@ def get_doctor_report() -> Dict[str, Any]:
             "reason_code": "RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION",
             "cli_cache_purges": "REVIEW_ONLY",
             "note": (
-                "Public v2.6.0 Restricted Preview is limited to storage investigation, classification, "
+                "Public v3.0.0 Restricted Preview is limited to storage investigation, classification, "
                 "planning, and authorization/dry-run validation until PV01-PV05 native verification completes."
             ),
         },

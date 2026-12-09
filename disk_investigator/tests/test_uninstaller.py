@@ -6,6 +6,8 @@ and UNINSTALL-FINAL-01 to UNINSTALL-FINAL-18 Acceptance Gates.
 
 from __future__ import annotations
 
+import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -22,6 +24,7 @@ from disk_investigator.lifecycle import (
     KNOWN_OWNED_SUBDIRS,
     RELEASE_ASSETS,
     ProcessState,
+    TransactionJournal,
     UninstallEngine,
     UninstallResult,
     UninstallStatus,
@@ -46,7 +49,7 @@ class TestUninstallEngine(unittest.TestCase):
         self.skill_dir.mkdir(parents=True, exist_ok=True)
         self.skill_ref_dir.mkdir(parents=True, exist_ok=True)
 
-        self.binary_exe = self.bin_dir / "disk_investigator.exe"
+        self.binary_exe = self.bin_dir / "disk-investigator.exe"
         self.binary_exe.write_text("MOCK BINARY", encoding="utf-8")
 
         self.readme_file = self.install_dir / "README.md"
@@ -549,7 +552,7 @@ class TestUninstallEngine(unittest.TestCase):
         """UNINSTALL-FINAL-13: Binary deletion failure reports PARTIAL or FAILED, never SUCCESS."""
         with patch("disk_investigator.lifecycle.uninstall_core.safe_delete_file") as mock_del:
             def fake_del(f_path, res, roots):
-                if "disk_investigator.exe" in str(f_path):
+                if "disk-investigator.exe" in str(f_path):
                     res.errors.append("File locked by system")
                     return False
                 return True
@@ -604,10 +607,114 @@ class TestUninstallEngine(unittest.TestCase):
         self.assertIn("disk-investigator-setup.exe", content)
 
     def test_sha_manifest_contains_uninstaller(self):
-        """UNINSTALL-FINAL-15 & 17: RELEASE_ASSETS includes standalone uninstaller."""
-        self.assertIn("disk_investigator.exe", RELEASE_ASSETS)
+        """UNINSTALL-FINAL-15 & 17: RELEASE_ASSETS includes standalone setup and uninstaller."""
         self.assertIn("disk-investigator-setup.exe", RELEASE_ASSETS)
         self.assertIn("disk-investigator-uninstall.exe", RELEASE_ASSETS)
+
+
+    @patch("disk_investigator.lifecycle.uninstall_core.check_process_state", return_value=ProcessState.NOT_RUNNING)
+    @patch("disk_investigator.lifecycle.uninstall_core.remove_bin_from_user_path", return_value=True)
+    def test_s1_r2_a11_uninstall_blocked_before_any_mutation_on_unresolved_tx(self, mock_remove_path, mock_proc):
+        """S1-R2 B05 / A11: Unresolved or corrupt transactions block both default and purge uninstall BEFORE Step 1 PATH mutation."""
+        for label, purge_flag, corrupt in (
+            ("default_applying", False, False),
+            ("purge_applying", True, False),
+            ("purge_corrupt", True, True),
+        ):
+            with self.subTest(case=label):
+                tx = TransactionJournal(
+                    self.install_dir,
+                    tx_id=f"tx_block_{label}",
+                    trusted_roots=[self.install_dir, self.skill_dir],
+                )
+                tx.initialize()
+                bak = tx.backups_dir / "bin" / "disk-investigator.exe.rollback"
+                bak.parent.mkdir(parents=True, exist_ok=True)
+                bak.write_bytes(b"KEEP_RECOVERY_BACKUP")
+                if corrupt:
+                    (tx.tx_dir / "journal.json").write_text("{corrupt", encoding="utf-8")
+                else:
+                    tx.record_snapshot(
+                        self.binary_exe,
+                        bak,
+                        had_item=True,
+                        orig_sha256=compute_sha256(bak).lower(),
+                        target_sha256=compute_sha256(self.binary_exe).lower(),
+                    )
+                    tx.advance_phase("applying")
+
+                mock_remove_path.reset_mock()
+                res = UninstallEngine.execute(
+                    purge_data=purge_flag,
+                    silent=True,
+                    install_dir_override=self.install_dir,
+                    bin_dir_override=self.bin_dir,
+                    skill_dir_override=self.skill_dir,
+                )
+                self.assertEqual(res.status, UninstallStatus.BLOCKED)
+                self.assertEqual(res.exit_code, 4)
+                mock_remove_path.assert_not_called()
+                self.assertTrue(self.binary_exe.exists(), "Binary MUST stay intact when uninstall blocked by unresolved tx")
+                self.assertTrue(self.skill_file.exists(), "Skill MUST stay intact when uninstall blocked by unresolved tx")
+                self.assertTrue(self.manifest_file.exists())
+                self.assertEqual(bak.read_bytes(), b"KEEP_RECOVERY_BACKUP")
+                shutil.rmtree(tx.tx_dir)
+
+    @patch("disk_investigator.lifecycle.uninstall_core.check_process_state", return_value=ProcessState.NOT_RUNNING)
+    @patch("disk_investigator.lifecycle.uninstall_core.remove_bin_from_user_path", return_value=True)
+    def test_s1_r2_a13_purge_cleans_uncontended_lifecycle_guard(self, mock_remove_path, mock_proc):
+        """S1-R2 A13: Clean purge removes uncontended lifecycle.guard and empties install_dir completely."""
+        res = UninstallEngine.execute(
+            purge_data=True,
+            silent=True,
+            install_dir_override=self.install_dir,
+            bin_dir_override=self.bin_dir,
+            skill_dir_override=self.skill_dir,
+        )
+        self.assertEqual(res.status, UninstallStatus.SUCCESS)
+        self.assertFalse((self.install_dir / "updates" / "lifecycle.guard").exists())
+        self.assertFalse(self.install_dir.exists())
+
+    @patch("disk_investigator.lifecycle.uninstall_core.check_process_state", return_value=ProcessState.NOT_RUNNING)
+    @patch("disk_investigator.lifecycle.uninstall_core.remove_bin_from_user_path", return_value=True)
+    def test_onedir_uninstall_deletes_verified_internal_and_preserves_custom_files(self, mock_remove_path, mock_proc):
+        """Option A: UninstallEngine removes verified _internal files while preserving untracked/modified runtime files."""
+        internal_dir = self.bin_dir / "_internal"
+        rules_sub = internal_dir / "disk_investigator" / "rules"
+        rules_sub.mkdir(parents=True, exist_ok=True)
+        verified_dll = internal_dir / "python312.dll"
+        verified_rule = rules_sub / "cleanup_rules.v3.schema.json"
+        modified_dll = internal_dir / "modified_runtime.dll"
+        untracked_note = internal_dir / "custom_user_note.txt"
+        verified_dll.write_bytes(b"VERIFIED_DLL_BYTES")
+        verified_rule.write_text('{"schema": 3}', encoding="utf-8")
+        modified_dll.write_bytes(b"TAMPERED_OR_CUSTOM_DLL")
+        untracked_note.write_text("KEEP ME", encoding="utf-8")
+
+        manifest = json.loads(self.manifest_file.read_text(encoding="utf-8"))
+        manifest["bin_packaging_mode"] = "onedir"
+        manifest["bin_runtime_files"] = {
+            "_internal/python312.dll": compute_sha256(verified_dll),
+            "_internal/disk_investigator/rules/cleanup_rules.v3.schema.json": compute_sha256(verified_rule),
+            "_internal/modified_runtime.dll": hashlib.sha256(b"ORIGINAL_DLL_BEFORE_USER_CHANGE").hexdigest(),
+        }
+        self.manifest_file.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+        res = UninstallEngine.execute(
+            purge_data=True,
+            silent=True,
+            install_dir_override=self.install_dir,
+            bin_dir_override=self.bin_dir,
+            skill_dir_override=self.skill_dir,
+        )
+        self.assertEqual(res.status, UninstallStatus.SUCCESS)
+        self.assertTrue(res.binary_removed)
+        self.assertFalse(self.binary_exe.exists())
+        self.assertFalse(verified_dll.exists())
+        self.assertFalse(verified_rule.exists())
+        self.assertFalse(rules_sub.exists(), "Empty verified subdirs under _internal should be pruned")
+        self.assertTrue(modified_dll.exists(), "Modified runtime file must be preserved fail-closed")
+        self.assertTrue(untracked_note.exists(), "Unknown user file inside _internal must be preserved")
 
 
 class TestUninstallerCLI(unittest.TestCase):

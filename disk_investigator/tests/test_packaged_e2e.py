@@ -24,7 +24,8 @@ from disk_investigator import __version__ as CURRENT_VERSION
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 SETUP_EXE = ROOT_DIR / "disk-investigator-setup.exe"
 UNINSTALL_EXE = ROOT_DIR / "disk-investigator-uninstall.exe"
-CLI_EXE = ROOT_DIR / "disk_investigator.exe"
+CLI_DIR = ROOT_DIR / "disk-investigator"
+CLI_EXE = CLI_DIR / "disk-investigator.exe"
 
 
 class MockReleaseHandler(http.server.BaseHTTPRequestHandler):
@@ -36,7 +37,7 @@ class MockReleaseHandler(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path == "/repos/codevcn/disk-cleaner/releases/latest":
+        if self.path == "/repos/codevcn/disk-investigator/releases/latest":
             data = {
                 "tag_name": f"v{self.server_ref.target_version}",
                 "name": f"v{self.server_ref.target_version}",
@@ -109,13 +110,26 @@ class MockReleaseServer:
 
 class TestPackagedSelfUpdateE2E(unittest.TestCase):
     def setUp(self):
-        self.temp_dir = tempfile.TemporaryDirectory()
+        # Avoid placing simulated UserProfile inside C:\Windows\Temp (protected OS root in ArtifactPolicyEngine)
+        temp_base: str | None = None
+        default_tmp = Path(tempfile.gettempdir()).resolve()
+        win_dir = Path(os.environ.get("WINDIR", r"C:\Windows")).resolve()
+        try:
+            default_tmp.relative_to(win_dir)
+            in_windir = True
+        except ValueError:
+            in_windir = False
+        if in_windir:
+            user_local_tmp = Path(os.environ.get("USERPROFILE") or Path.home()) / "AppData" / "Local" / "Temp"
+            if user_local_tmp.is_dir():
+                temp_base = str(user_local_tmp)
+        self.temp_dir = tempfile.TemporaryDirectory(dir=temp_base)
         self.isolated_root = Path(self.temp_dir.name)
         self.localappdata = self.isolated_root / "LocalAppData"
         self.userprofile = self.isolated_root / "UserProfile"
         self.install_dir = self.localappdata / "DiskInvestigator"
         self.bin_dir = self.install_dir / "bin"
-        self.skill_dir = self.userprofile / ".gemini" / "config" / "skills" / "disk-cleanup"
+        self.skill_dir = self.userprofile / ".gemini" / "config" / "skills" / "disk-investigator"
 
         self.bin_dir.mkdir(parents=True, exist_ok=True)
         self.skill_dir.mkdir(parents=True, exist_ok=True)
@@ -162,30 +176,41 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
             except Exception:
                 pass
 
-    @unittest.skipUnless(SETUP_EXE.exists() and CLI_EXE.exists(), "Requires compiled disk-investigator-setup.exe and disk_investigator.exe in workspace root")
+    @unittest.skipUnless(SETUP_EXE.exists() and CLI_EXE.exists(), "Requires compiled disk-investigator-setup.exe and disk-investigator.exe in workspace root")
     def test_packaged_self_update_success_e2e(self):
         """
         UPDATE-FINAL-23 / Gate 29: True Packaged E2E Self-Update.
-        Old installed version (2.3.2) -> packaged CLI_EXE 'update --yes' -> downloads real packaged setup
-        from local HTTP server -> verifies SHA256 -> verifies setup version -> spawns installer
-        with --wait-for-pid -> installer transactional replacement -> new version verified.
+        Legacy installed v2.6.0 (disk_investigator.exe + disk-cleanup skill + user backup) ->
+        packaged CLI_EXE 'update --yes' -> downloads real packaged setup from local HTTP server ->
+        verifies SHA256 -> verifies setup version -> spawns installer with --wait-for-pid ->
+        transactional migration -> verifies disk-investigator.exe, cleanup of legacy exe &
+        unmodified legacy skill files, and strict preservation of user backups.
         """
         target_version = CURRENT_VERSION
 
-        # 1. Simulate existing installed state of older version v2.3.2
-        target_bin = self.bin_dir / "disk_investigator.exe"
-        target_bin.write_bytes(b"OLD_PACKAGED_BINARY_V232")
+        # 1. Simulate existing installed state of legacy v2.6.0
+        legacy_bin = self.bin_dir / "disk_investigator.exe"
+        legacy_bin.write_bytes(b"OLD_PACKAGED_BINARY_V260")
+        target_bin = self.bin_dir / "disk-investigator.exe"
+
+        legacy_skill_dir = self.userprofile / ".gemini" / "config" / "skills" / "disk-cleanup"
+        legacy_skill_dir.mkdir(parents=True, exist_ok=True)
+        legacy_skill = legacy_skill_dir / "SKILL.md"
+        legacy_skill.write_text("# Legacy Skill v2.6.0", encoding="utf-8")
+        legacy_backup = legacy_skill_dir / "SKILL.md.user-backup-20261206_000649"
+        legacy_backup.write_text("# Preserved user backup", encoding="utf-8")
 
         target_skill = self.skill_dir / "SKILL.md"
-        target_skill.write_text("# Old Skill v2.3.2", encoding="utf-8")
 
         target_manifest = self.install_dir / "install_manifest.json"
         manifest_data = {
-            "app_name": "Disk Investigator",
-            "version": "2.3.2",
-            "installed_at": "2026-11-01T00:00:00Z",
-            "bin_file": str(target_bin),
-            "skill_file": str(target_skill),
+            "app_name": "DiskInvestigator",
+            "version": "2.6.0",
+            "installed_at": "2026-12-06T00:00:00Z",
+            "bin_file": str(legacy_bin),
+            "bin_sha256": hashlib.sha256(legacy_bin.read_bytes()).hexdigest(),
+            "skill_file": str(legacy_skill),
+            "skill_sha256": hashlib.sha256(legacy_skill.read_bytes()).hexdigest(),
         }
         target_manifest.write_text(json.dumps(manifest_data, indent=2), encoding="utf-8")
 
@@ -197,12 +222,12 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
         try:
             user_path_before = self._read_user_path()
 
-            # 3. Execute packaged 'disk_investigator.exe update --yes' in isolated environment simulating v2.3.2
+            # 3. Execute packaged 'disk-investigator.exe update --yes' in isolated environment simulating v2.6.0
             env = os.environ.copy()
             env["LOCALAPPDATA"] = str(self.localappdata)
             env["USERPROFILE"] = str(self.userprofile)
             env["DISK_INVESTIGATOR_API_BASE_URL"] = f"http://127.0.0.1:{server.port}"
-            env["DISK_INVESTIGATOR_CURRENT_VERSION_OVERRIDE"] = "2.3.2"
+            env["DISK_INVESTIGATOR_CURRENT_VERSION_OVERRIDE"] = "2.6.0"
             env["DISK_INVESTIGATOR_NO_UPDATE_CHECK"] = "1"
             env["DISK_INVESTIGATOR_SKIP_PATH_UPDATE"] = "1"
 
@@ -221,7 +246,7 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
 
             # 4. Wait for detached installer to complete transactional replacement
             receipt_file = self.localappdata / "DiskInvestigator" / "updates" / "last_update_result.json"
-            deadline = time.time() + 30.0
+            deadline = time.time() + 90.0
             receipt = None
             while time.time() < deadline:
                 if receipt_file.exists():
@@ -234,20 +259,31 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
                         pass
                 time.sleep(0.5)
 
-            self.assertIsNotNone(receipt, "Installer did not write update receipt within 30s")
+            self.assertIsNotNone(receipt, "Installer did not write update receipt within 90s")
             self.assertEqual(receipt["status"], "success", f"Installer reported failure: {receipt}")
-            self.assertEqual(receipt["from_version"], "2.3.2")
+            self.assertEqual(receipt["from_version"], "2.6.0")
             self.assertEqual(receipt["to_version"], target_version)
 
-            # 5. Verify installed files, manifest, and lock cleanup
+            # 5. Verify installed files, manifest, lock cleanup, and legacy migration
             updated_manifest = json.loads(target_manifest.read_text(encoding="utf-8"))
             self.assertEqual(updated_manifest["version"], target_version)
+            self.assertEqual(updated_manifest["bin_file"], str(target_bin))
+            self.assertEqual(updated_manifest["bin_packaging_mode"], "onedir")
+            self.assertIsInstance(updated_manifest.get("bin_runtime_files"), dict)
+            self.assertGreater(len(updated_manifest["bin_runtime_files"]), 0)
+            self.assertTrue((self.bin_dir / "_internal").is_dir())
+            self.assertEqual(updated_manifest["skill_file"], str(target_skill))
+            self.assertTrue(target_skill.exists())
+            self.assertFalse(legacy_bin.exists(), "Legacy disk_investigator.exe must be removed after commit")
+            self.assertFalse(legacy_skill.exists(), "Unmodified legacy disk-cleanup SKILL.md must be cleaned")
+            self.assertTrue(legacy_backup.exists(), "User backup in disk-cleanup MUST be preserved")
 
             lock_file = self.localappdata / "DiskInvestigator" / "updates" / "update.lock"
             self.assertFalse(lock_file.exists(), "update.lock must be deleted after installer finishes")
 
-            # 6. Verify newly installed binary executable runs and reports new version
-            self.assertNotEqual(target_bin.read_bytes(), b"OLD_PACKAGED_BINARY_V232")
+            # 6. Verify newly installed --onedir binary executable runs and reports new version
+            self.assertTrue(target_bin.exists())
+            self.assertEqual(hashlib.sha256(target_bin.read_bytes()).hexdigest(), hashlib.sha256(CLI_EXE.read_bytes()).hexdigest())
             ver_proc = subprocess.run(
                 [str(target_bin), "--version"],
                 capture_output=True,
@@ -258,6 +294,16 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
             )
             self.assertEqual(ver_proc.returncode, 0)
             self.assertIn(target_version, ver_proc.stdout)
+            doc_proc = subprocess.run(
+                [str(target_bin), "doctor"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=10,
+            )
+            self.assertEqual(doc_proc.returncode, 0)
+            self.assertIn("RESTRICTED_PREVIEW", doc_proc.stdout)
 
             # 7. Verify host HKCU\Environment\Path was never mutated by isolated E2E test
             self.assertEqual(
@@ -269,7 +315,7 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
         finally:
             server.stop()
 
-    @unittest.skipUnless(SETUP_EXE.exists() and CLI_EXE.exists(), "Requires compiled disk-investigator-setup.exe and disk_investigator.exe in workspace root")
+    @unittest.skipUnless(SETUP_EXE.exists() and CLI_EXE.exists(), "Requires compiled disk-investigator-setup.exe and disk-investigator.exe in workspace root")
     def test_packaged_self_update_rollback_on_failure_e2e(self):
         """
         UPDATE-FINAL-23 / Gate 30: True Packaged Rollback E2E.
@@ -280,7 +326,7 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
         target_version = CURRENT_VERSION
 
         # 1. Existing installed state of v2.3.2
-        target_bin = self.bin_dir / "disk_investigator.exe"
+        target_bin = self.bin_dir / "disk-investigator.exe"
         target_bin.write_bytes(b"ORIGINAL_WORKING_V232_BINARY")
 
         target_skill = self.skill_dir / "SKILL.md"
@@ -328,7 +374,7 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
 
             # 4. Wait for installer receipt
             receipt_file = self.localappdata / "DiskInvestigator" / "updates" / "last_update_result.json"
-            deadline = time.time() + 30.0
+            deadline = time.time() + 90.0
             receipt = None
             while time.time() < deadline:
                 if receipt_file.exists():
@@ -352,6 +398,7 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
             preserved_manifest = json.loads(target_manifest.read_text(encoding="utf-8"))
             self.assertEqual(preserved_manifest["version"], "2.3.2")
             self.assertEqual(target_bin.read_bytes(), b"ORIGINAL_WORKING_V232_BINARY")
+            self.assertFalse((self.bin_dir / "_internal").exists(), "Rollback of --onefile upgrade must leave zero _internal residue")
 
             # 6. Verify update.lock was released by installer finally block
             lock_file = self.localappdata / "DiskInvestigator" / "updates" / "update.lock"
@@ -721,7 +768,9 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
                 except Exception:
                     pass
 
-        # 7. Verify compiled CLI EXE PyInstaller PKG + PYZ archives contain production assets & exclude all test-only providers (A09 / C12)
+        # 7. Verify compiled EXEs PyInstaller PKG + PYZ archives + onedir _internal rules & exclude all test-only providers (A09 / C07)
+        import io
+        import zipfile
         from PyInstaller.archive.readers import CArchiveReader
         reader = CArchiveReader(str(CLI_EXE))
         toc_names = set(reader.toc.keys())
@@ -730,12 +779,63 @@ class TestPackagedSelfUpdateE2E(unittest.TestCase):
         toc_names.update(pyz.toc.keys())
         self.assertIn("disk_investigator.cleanup.approval_gui", toc_names)
         self.assertIn("disk_investigator.platform.windows.recycle_bin", toc_names)
-        self.assertTrue(any("rules" in n.lower() and n.lower().endswith("schema.json") for n in toc_names))
-        for forbidden_mod in ("test_action_framework", "test_v26_security", "test_destructive_e2e", "unittest", "_testautoapproveprovider"):
+        cli_internal_rules = CLI_DIR / "_internal" / "disk_investigator" / "rules"
+        self.assertTrue(
+            cli_internal_rules.is_dir() and any(p.name.lower().endswith("schema.json") for p in cli_internal_rules.iterdir()),
+            f"Missing rules schema JSON inside onedir _internal: {cli_internal_rules}",
+        )
+        for forbidden_mod in ("test_action_framework", "test_v26_security", "test_v30_migration_lifecycle", "test_destructive_e2e", "unittest", "_testautoapproveprovider"):
             self.assertFalse(
                 any(forbidden_mod in name.lower() for name in toc_names),
                 f"Forbidden test artifact '{forbidden_mod}' found inside release EXE archive",
             )
+
+        # Verify embedded --onedir runtime archive & skill metadata inside disk-investigator-setup.exe
+        setup_reader = CArchiveReader(str(SETUP_EXE))
+        setup_toc = set(setup_reader.toc.keys())
+        self.assertIn("disk-investigator-runtime.zip", setup_toc)
+        embedded_rt_zip = setup_reader.extract("disk-investigator-runtime.zip")
+        with zipfile.ZipFile(io.BytesIO(embedded_rt_zip), mode="r") as rt_zf:
+            rt_names = set(rt_zf.namelist())
+            self.assertIn("disk-investigator.exe", rt_names)
+            self.assertEqual(
+                hashlib.sha256(rt_zf.read("disk-investigator.exe")).hexdigest(),
+                hashlib.sha256(CLI_EXE.read_bytes()).hexdigest(),
+                "Embedded disk-investigator.exe inside setup runtime archive must match onedir CLI EXE SHA-256",
+            )
+            self.assertTrue(
+                any(n.startswith("_internal/") and n.lower().endswith("schema.json") for n in rt_names),
+                "Embedded runtime archive must contain _internal rules schema",
+            )
+        self.assertTrue(any("skills/disk-investigator/skill.md" in n.replace("\\", "/").lower() for n in setup_toc))
+        self.assertFalse(any("disk-cleanup" in n.lower() for n in setup_toc))
+        self.assertFalse(any("disk_investigator.exe" in n.lower() for n in setup_toc))
+
+        uninst_reader = CArchiveReader(str(UNINSTALL_EXE))
+        uninst_toc = set(uninst_reader.toc.keys())
+        self.assertIn("SKILL.md", uninst_toc)
+        uninst_skill_bytes = uninst_reader.extract("SKILL.md").decode("utf-8", errors="replace")
+        self.assertIn("name: disk-investigator", uninst_skill_bytes)
+        self.assertIn(f'version: "{CURRENT_VERSION}"', uninst_skill_bytes)
+
+        # 8. Verify build_provenance.json binds per-EXE outputs and embedded build_info.json hashes (B08/D13-D14)
+        prov_path = ROOT_DIR / "build_provenance.json"
+        if prov_path.is_file():
+            prov = json.loads(prov_path.read_text(encoding="utf-8"))
+            targets = prov.get("targets", {})
+            self.assertEqual(set(["cli", "setup", "uninstaller"]).issubset(targets.keys()), True)
+            self.assertEqual(targets["cli"]["packaging_mode"], "onedir")
+            self.assertEqual(targets["cli"]["final_output"]["sha256"], hashlib.sha256(CLI_EXE.read_bytes()).hexdigest())
+            self.assertEqual(targets["setup"]["final_output"]["sha256"], hashlib.sha256(SETUP_EXE.read_bytes()).hexdigest())
+            self.assertEqual(targets["uninstaller"]["final_output"]["sha256"], hashlib.sha256(UNINSTALL_EXE.read_bytes()).hexdigest())
+
+            setup_bi_actual = hashlib.sha256(setup_reader.extract("build_info.json")).hexdigest()
+            setup_bi_prov = targets["setup"]["generated_intermediate_inputs"][0]["sha256"]
+            self.assertEqual(setup_bi_actual, setup_bi_prov, "Setup embedded build_info.json MUST match setup provenance")
+
+            uninst_bi_actual = hashlib.sha256(uninst_reader.extract("build_info.json")).hexdigest()
+            uninst_bi_prov = targets["uninstaller"]["generated_intermediate_inputs"][0]["sha256"]
+            self.assertEqual(uninst_bi_actual, uninst_bi_prov, "Uninstaller embedded build_info.json MUST match uninstaller provenance")
 
 
 if __name__ == "__main__":

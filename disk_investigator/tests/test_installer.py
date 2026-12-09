@@ -148,7 +148,7 @@ class TestInstaller(unittest.TestCase):
         payload_dir = self.test_root / "payload"
         payload_dir.mkdir(parents=True, exist_ok=True)
 
-        src_exe = payload_dir / "disk_investigator.exe"
+        src_exe = payload_dir / "disk-investigator.exe"
         src_exe.write_text("MOCK BINARY", encoding="utf-8")
         src_skill = payload_dir / "SKILL.md"
         src_skill.write_text("MOCK NEW SKILL", encoding="utf-8")
@@ -206,7 +206,7 @@ class TestInstaller(unittest.TestCase):
         payload_dir = self.test_root / "payload"
         payload_dir.mkdir(parents=True, exist_ok=True)
 
-        src_exe = payload_dir / "disk_investigator.exe"
+        src_exe = payload_dir / "disk-investigator.exe"
         src_exe.write_text("MOCK BINARY", encoding="utf-8")
         src_skill = payload_dir / "SKILL.md"
         src_skill.write_text("MOCK SKILL", encoding="utf-8")
@@ -226,7 +226,7 @@ class TestInstaller(unittest.TestCase):
         skill_dir.mkdir(parents=True, exist_ok=True)
         skill_ref_dir.mkdir(parents=True, exist_ok=True)
 
-        old_exe = bin_dir / "disk_investigator.exe"
+        old_exe = bin_dir / "disk-investigator.exe"
         old_exe.write_text("PREVIOUS WORKING EXE", encoding="utf-8")
 
         # Install should fail and return False
@@ -254,7 +254,7 @@ class TestInstaller(unittest.TestCase):
         payload_dir = self.test_root / "payload"
         payload_dir.mkdir(parents=True, exist_ok=True)
 
-        src_exe = payload_dir / "disk_investigator.exe"
+        src_exe = payload_dir / "disk-investigator.exe"
         src_exe.write_text("MOCK BINARY", encoding="utf-8")
         src_skill = payload_dir / "SKILL.md"
         src_skill.write_text("MOCK SKILL", encoding="utf-8")
@@ -273,7 +273,7 @@ class TestInstaller(unittest.TestCase):
         skill_dir.mkdir(parents=True, exist_ok=True)
         skill_ref_dir.mkdir(parents=True, exist_ok=True)
 
-        old_exe = bin_dir / "disk_investigator.exe"
+        old_exe = bin_dir / "disk-investigator.exe"
         old_exe.write_text("PREVIOUS WORKING EXE", encoding="utf-8")
 
         # Install should fail and return False
@@ -297,7 +297,7 @@ class TestInstaller(unittest.TestCase):
         payload_dir = self.test_root / "payload"
         payload_dir.mkdir(parents=True, exist_ok=True)
 
-        src_exe = payload_dir / "disk_investigator.exe"
+        src_exe = payload_dir / "disk-investigator.exe"
         src_exe.write_text("MOCK BINARY", encoding="utf-8")
         src_skill = payload_dir / "SKILL.md"
         src_skill.write_text("MOCK SKILL", encoding="utf-8")
@@ -314,7 +314,7 @@ class TestInstaller(unittest.TestCase):
         skill_dir.mkdir(parents=True, exist_ok=True)
         skill_ref_dir.mkdir(parents=True, exist_ok=True)
 
-        old_exe = bin_dir / "disk_investigator.exe"
+        old_exe = bin_dir / "disk-investigator.exe"
         old_exe.write_text("OLD BINARY", encoding="utf-8")
 
         ok = installer.install(silent=True)
@@ -337,7 +337,7 @@ class TestInstaller(unittest.TestCase):
         payload_dir = self.test_root / "payload"
         payload_dir.mkdir(parents=True, exist_ok=True)
 
-        (payload_dir / "disk_investigator.exe").write_text("MOCK BINARY", encoding="utf-8")
+        (payload_dir / "disk-investigator.exe").write_text("MOCK BINARY", encoding="utf-8")
         (payload_dir / "SKILL.md").write_text("MOCK SKILL", encoding="utf-8")
         (payload_dir / "README.md").write_text("MOCK README", encoding="utf-8")
 
@@ -367,7 +367,7 @@ class TestInstaller(unittest.TestCase):
         res = result_events[0]
         self.assertTrue(res["success"])
         self.assertFalse(res["rollback_attempted"])
-        self.assertEqual(res["target_exe"], str(bin_dir / "disk_investigator.exe"))
+        self.assertEqual(res["target_exe"], str(bin_dir / "disk-investigator.exe"))
 
         log_messages = [e["message"] for e in events if e.get("type") == "log"]
         self.assertTrue(any("User PATH" in m for m in log_messages))
@@ -387,7 +387,7 @@ class TestInstaller(unittest.TestCase):
         payload_dir = self.test_root / "payload"
         payload_dir.mkdir(parents=True, exist_ok=True)
 
-        (payload_dir / "disk_investigator.exe").write_text("MOCK BINARY", encoding="utf-8")
+        (payload_dir / "disk-investigator.exe").write_text("MOCK BINARY", encoding="utf-8")
         (payload_dir / "SKILL.md").write_text("MOCK SKILL", encoding="utf-8")
         (payload_dir / "README.md").write_text("MOCK README", encoding="utf-8")
 
@@ -411,6 +411,83 @@ class TestInstaller(unittest.TestCase):
         self.assertTrue(res["rollback_attempted"])
         self.assertTrue(res["rollback_succeeded"])
         self.assertIn("Smoke test", res["error"])
+
+    @patch("installer.get_resource_path")
+    @patch("installer.get_target_directories")
+    @patch("installer.add_bin_to_user_path")
+    @patch("installer.remove_bin_from_user_path")
+    @patch("installer.run_smoke_test")
+    def test_onedir_runtime_zip_install_upgrade_and_rollback(
+        self, mock_smoke, mock_remove_path, mock_add_path, mock_get_dirs, mock_resource
+    ):
+        """Option A: Transactional --onedir runtime install, v1->v2 rollback on failure, and verified upgrade."""
+        inst_dir = self.test_root / "install"
+        bin_dir = inst_dir / "bin"
+        skill_dir = self.test_root / "skill"
+        skill_ref_dir = skill_dir / "references"
+        payload_v1 = self.test_root / "payload_v1"
+        rt_v1 = self.test_root / "src_rt_v1"
+        (rt_v1 / "_internal" / "disk_investigator" / "rules").mkdir(parents=True, exist_ok=True)
+        (rt_v1 / "disk-investigator.exe").write_bytes(b"ONEDIR_EXE_V1")
+        (rt_v1 / "_internal" / "python312.dll").write_bytes(b"PY312_V1")
+        (rt_v1 / "_internal" / "v1_only.pyd").write_bytes(b"V1_ONLY_PYD")
+        (rt_v1 / "_internal" / "disk_investigator" / "rules" / "cleanup_rules.v3.schema.json").write_text('{"v":1}', encoding="utf-8")
+        payload_v1.mkdir(parents=True, exist_ok=True)
+        installer.build_deterministic_dir_zip(rt_v1, payload_v1 / "disk-investigator-runtime.zip", trusted_root=payload_v1)
+        (payload_v1 / "SKILL.md").write_text("MOCK SKILL", encoding="utf-8")
+        (payload_v1 / "README.md").write_text("MOCK README", encoding="utf-8")
+
+        mock_get_dirs.return_value = (inst_dir, bin_dir, skill_dir, skill_ref_dir)
+        mock_add_path.return_value = (True, True)
+        mock_remove_path.return_value = True
+
+        # 1. Fresh --onedir install fails smoke test -> zero leftover _internal or bin/disk-investigator.exe
+        mock_resource.side_effect = lambda name: payload_v1 / Path(name)
+        mock_smoke.return_value = False
+        self.assertFalse(installer.install(silent=True))
+        self.assertFalse((bin_dir / "disk-investigator.exe").exists())
+        self.assertFalse((bin_dir / "_internal").exists())
+        mock_remove_path.assert_called_with(bin_dir)
+
+        # 2. Fresh --onedir v1 install succeeds -> check bin/_internal and manifest
+        mock_smoke.return_value = True
+        self.assertTrue(installer.install(silent=True))
+        self.assertEqual((bin_dir / "disk-investigator.exe").read_bytes(), b"ONEDIR_EXE_V1")
+        self.assertEqual((bin_dir / "_internal" / "python312.dll").read_bytes(), b"PY312_V1")
+        self.assertEqual((bin_dir / "_internal" / "v1_only.pyd").read_bytes(), b"V1_ONLY_PYD")
+        mf1 = json.loads((inst_dir / "install_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(mf1["bin_packaging_mode"], "onedir")
+        self.assertIn("_internal/python312.dll", mf1["bin_runtime_files"])
+
+        # 3. Upgrade --onedir v1 -> v2 fails smoke test -> rollback restores exact v1 _internal & removes v2_only.pyd
+        payload_v2 = self.test_root / "payload_v2"
+        rt_v2 = self.test_root / "src_rt_v2"
+        (rt_v2 / "_internal" / "disk_investigator" / "rules").mkdir(parents=True, exist_ok=True)
+        (rt_v2 / "disk-investigator.exe").write_bytes(b"ONEDIR_EXE_V2")
+        (rt_v2 / "_internal" / "python312.dll").write_bytes(b"PY312_V2")
+        (rt_v2 / "_internal" / "v2_only.pyd").write_bytes(b"V2_ONLY_PYD")
+        (rt_v2 / "_internal" / "disk_investigator" / "rules" / "cleanup_rules.v3.schema.json").write_text('{"v":2}', encoding="utf-8")
+        payload_v2.mkdir(parents=True, exist_ok=True)
+        installer.build_deterministic_dir_zip(rt_v2, payload_v2 / "disk-investigator-runtime.zip", trusted_root=payload_v2)
+        (payload_v2 / "SKILL.md").write_text("MOCK SKILL V2", encoding="utf-8")
+        (payload_v2 / "README.md").write_text("MOCK README V2", encoding="utf-8")
+
+        mock_resource.side_effect = lambda name: payload_v2 / Path(name)
+        mock_add_path.return_value = (True, False)
+        mock_smoke.return_value = False
+        self.assertFalse(installer.install(silent=True))
+        self.assertEqual((bin_dir / "disk-investigator.exe").read_bytes(), b"ONEDIR_EXE_V1")
+        self.assertEqual((bin_dir / "_internal" / "python312.dll").read_bytes(), b"PY312_V1")
+        self.assertEqual((bin_dir / "_internal" / "v1_only.pyd").read_bytes(), b"V1_ONLY_PYD")
+        self.assertFalse((bin_dir / "_internal" / "v2_only.pyd").exists())
+
+        # 4. Upgrade v1 -> v2 succeeds -> replaces v1_only.pyd cleanly with v2_only.pyd
+        mock_smoke.return_value = True
+        self.assertTrue(installer.install(silent=True))
+        self.assertEqual((bin_dir / "disk-investigator.exe").read_bytes(), b"ONEDIR_EXE_V2")
+        self.assertEqual((bin_dir / "_internal" / "python312.dll").read_bytes(), b"PY312_V2")
+        self.assertEqual((bin_dir / "_internal" / "v2_only.pyd").read_bytes(), b"V2_ONLY_PYD")
+        self.assertFalse((bin_dir / "_internal" / "v1_only.pyd").exists())
 
     def test_safe_stdio_under_noconsole_none_streams(self):
         orig_out, orig_err = sys.stdout, sys.stderr
@@ -591,7 +668,7 @@ class TestInstaller(unittest.TestCase):
                     "rollback_attempted": False,
                     "rollback_succeeded": False,
                     "install_dir": str(self.test_root),
-                    "target_exe": str(self.test_root / "disk_investigator.exe"),
+                    "target_exe": str(self.test_root / "disk-investigator.exe"),
                     "target_skill": str(self.test_root / "SKILL.md"),
                     "skill_backup": None,
                 })

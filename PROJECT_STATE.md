@@ -3,7 +3,7 @@
 ## 1. Architecture (V2.2.0 General-Purpose Windows AI Storage Investigator)
 - **Role**: AI-native multi-domain storage investigator and optimizer for Windows 11.
 - **Core Separation**:
-  - **Reasoning Layer**: Google Antigravity Agent Skill (`/disk-cleanup`) + ChatGPT Web Orchestrator.
+  - **Reasoning Layer**: Google Antigravity Agent Skill (`/disk-investigator` canonical; historical `/disk-cleanup` in `v2.x`) + ChatGPT Web Orchestrator.
   - **Ecosystem Discovery Layer**: `CapabilityDiscovery` with hermetic probe abstraction (`RegistryProbe`, `FileSystemProbe`, `ExecutableProbe`) discovering 17 ecosystem capabilities across 8 domains.
   - **Modular Detector Layer**: `DetectorRegistry` managing extensible `Detector` instances across System, Browser, Office, Creator, Streaming, Gaming, Developer, AI/ML, and Medical DICOM.
   - **Correlation & Aggregation Layer**: `ArtifactCorrelator` performing canonical path deduplication, conservative conflict resolution (fail-closed), parent-child containment detection, and net non-overlapping byte accounting.
@@ -146,9 +146,16 @@
 - [x] DPAPI per-user HMAC key storage + win32 owner-only DACL (`platform/windows/dpapi.py`), Schema `v3` strict parsing, TTL expiry, and cross-process `.lck` lease (`cleanup/concurrency.py`).
 - [x] Unified `ActionResult` status accounting across all 6 recycle handlers; global `docker`/`npm`/`pip` CLI purges downgraded to `REVIEW_ONLY` (`DOCKER_PRUNE_SCOPE_UNVERIFIED` / `CLI_PURGE_SCOPE_UNVERIFIED`).
 - [x] Stdlib JSON Declarative Rule Engine (`detectors/rule_engine/`) + 13 priority ecosystems (`rules/`) with compiled `D07` investigation-only barriers.
-- [x] Portable Multi-Agent Skill package (`skills/disk-cleanup/` for Antigravity, Codex CLI, Claude Code) + security/compatibility docs (`SECURITY.md`, `CHANGELOG.md`, `docs/`) + pre-release/draft channel protection in `UpdateEngine` + `UNINSTALL-FINAL-06` NTFS junction fixture fixed.
+- [x] Portable Multi-Agent Skill package (initially `skills/disk-cleanup/` in historical `v2.6.0`; migrated to `skills/disk-investigator/` in `v3.0.0`) + security/compatibility docs (`SECURITY.md`, `CHANGELOG.md`, `docs/`) + pre-release/draft channel protection in `UpdateEngine` + `UNINSTALL-FINAL-06` NTFS junction fixture fixed.
 
-## 10. Deferred Post-Release Verification Register (Mandatory GA Blockers)
+## 10. Completed Milestones (V3.0.0 Unified Rebrand & Transactional Legacy Migration)
+- [x] **Unified Identity & Repository Migration (`UPGRADE-V300`)**:
+  - Unified product display name (`APP_DISPLAY_NAME = "Disk Investigator"`), package version `3.0.0`, repository slug `codevcn/disk-investigator`, primary CLI EXE `disk-investigator.exe`, and canonical skill `skills/disk-investigator/` (`/disk-investigator`), while preserving `disk_investigator` Python package identity, `%LOCALAPPDATA%\DiskInvestigator`, and `DISK_INVESTIGATOR_*` env vars for seamless user continuity.
+  - Added fail-closed process guards checking both `disk-investigator.exe` and legacy `disk_investigator.exe`, pre-existing collision backup protection, ownership-verified fail-closed cleanup of legacy `v2.x` binaries and unmodified `disk-cleanup` files after smoke test passes, and full rollback restoration to working `v2.x` installs on failure (`test_v30_migration_lifecycle.py`).
+  - Hardened `get_app_version()` so frozen metadata (`build_info.json`) applies only in PyInstaller mode (`_MEIPASS`) and never shadows `disk_investigator/__init__.py` in source mode.
+  - Verified embedded payload SHA-256 parity in `disk-investigator-setup.exe`, frozen/source `background_refresh.py` self-invocation, strict canonical `check_git_origin()`, and workspace cleanup of obsolete `.zip` archives.
+
+## 11. Deferred Post-Release Verification Register (Mandatory GA Blockers)
 
 Per `ACR-01` (`UPGRADE-V260-S1`), these items remain open blockers for any General Availability (`GA`) release and are tracked independently of pre-release approval:
 
@@ -160,5 +167,5 @@ Per `ACR-01` (`UPGRADE-V260-S1`), these items remain open blockers for any Gener
 | `PV04` | Native isolated Windows Registry `HKCU\Environment\Path` lifecycle verification | **Yes** |
 | `PV05` | Full regression verification upon re-enabling destructive recycle execution | **Yes** |
 
-## 11. Current Status
-- **Status**: `v2.6.0` Pre-release Restricted Preview (`disk_investigator.__version__ == "2.6.0"`). Public GA distribution and stable automatic updates remain withheld pending `PV01–PV05`. See [Verification Report](docs/reports/v2.6.0-verification-report.md).
+## 12. Current Status
+- **Status**: `v3.0.0` Pre-release Restricted Preview (`disk_investigator.__version__ == "3.0.0"`, repository `codevcn/disk-investigator`). Public GA distribution and stable automatic updates remain withheld pending `PV01–PV05` (`v2.5.1` remains `Latest`). See [Verification Report](docs/reports/v3.0.0-verification-report.md).

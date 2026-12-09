@@ -1,4 +1,4 @@
-# Security Threat Model (v2.6.0)
+# Security Threat Model (v3.0.0)
 
 ## Scope & Trust Boundaries
 
@@ -9,7 +9,7 @@ Disk Investigator operates inside the current user's desktop security context (n
 
 ## Key Threats & Mitigations
 
-| Threat ID | Attack / Failure Vector | Mitigation Implemented (v2.6.0) |
+| Threat ID | Attack / Failure Vector | Mitigation Implemented (v2.6.0–v3.0.0) |
 |---|---|---|
 | `T01` | AI agent or script auto-approves deletion via `--yes` or piped stdin (`echo YES \| ...`) | Native Tkinter GUI (`approval_gui.py`) checks interactive window station, rejects headless/stdin approval, enforces `Cancel` default focus, and binds single-use nonces + `selection_hash`. |
 | `T02` | Stolen or forged plaintext HMAC secret key on disk / via env var | `dpapi.py` wraps secret with user-scope DPAPI + owner-only DACL; no env secret override exists; corrupt secret fails closed. |
@@ -23,4 +23,4 @@ Disk Investigator operates inside the current user's desktop security context (n
 ## Residual Risk & Known Operational Constraints
 - **Same-Account Local Compromise**: Processes already running as the exact same logged-in Windows user account share DPAPI user credentials and desktop window station (`WM_CLOSE` cancellation is safe, while OS desktop spoofing by local malware is outside user-space threat boundaries).
 - **Non-Atomic User-Mode PreDeleteItem Window**: COM `IFileOperationProgressSink.PreDeleteItem` re-verifies NTFS `FileIdInfo`, timestamps, and `sha256-stat-tree-v1` immediately before shell deletion executes; Windows Shell `IFileOperation` does not provide an atomic OS transaction spanning pre-delete revalidation and final shell item removal, leaving a narrow residual user-mode race window.
-- **v2.6.0 Restricted Preview & Deferred GA Blockers (`PV01–PV05`)**: Public `v2.6.0` pre-release binaries temporarily disable destructive COM recycle execution (`RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION`, no bypass flags/env switches) until independent post-release isolated VM verification completes `PV01` (live disabled Recycle Bin), `PV02` (quota exhaustion/eviction), `PV03` (clean Python-free Windows 11 VM), `PV04` (native isolated Registry PATH lifecycle if unverified interactively), and `PV05` (full regression upon re-enabling recycle execution).
+- **v3.0.0 Restricted Preview & Deferred GA Blockers (`PV01–PV05`)**: Public `v3.0.0` pre-release binaries temporarily disable destructive COM recycle execution (`RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION`, no bypass flags/env switches) until independent post-release isolated VM verification completes `PV01` (live disabled Recycle Bin), `PV02` (quota exhaustion/eviction), `PV03` (clean Python-free Windows 11 VM), `PV04` (native isolated Registry PATH lifecycle if unverified interactively), and `PV05` (full regression upon re-enabling recycle execution).

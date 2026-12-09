@@ -14,7 +14,7 @@ from .updates.cache import UpdateCacheManager, is_kill_switch_active
 from .updates.models import parse_semver
 from .updates.update_engine import UpdateEngine
 
-GITHUB_REPO = "codevcn/disk-cleaner"
+GITHUB_REPO = "codevcn/disk-investigator"
 CACHE_TTL_SECONDS = 86400  # 24 hours
 REQUEST_TIMEOUT_SECONDS = 5.0
 CACHE_SCHEMA_VERSION = 1

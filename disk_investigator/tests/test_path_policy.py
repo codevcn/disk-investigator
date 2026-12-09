@@ -34,7 +34,7 @@ class TestPathPolicy(unittest.TestCase):
         self.assertTrue(is_protected_system_path("C:\\pagefile.sys"))
 
         # User projects should NOT be protected
-        self.assertFalse(is_protected_system_path("D:\\D-Personal\\disk-cleaner"))
+        self.assertFalse(is_protected_system_path("D:\\D-Personal\\disk-investigator"))
         self.assertFalse(is_protected_system_path("C:\\Users\\user\\Projects"))
 
     def test_is_critical_boundary(self):

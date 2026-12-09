@@ -1,0 +1,13 @@
+interface:
+  display_name: "Disk Investigator"
+  short_description: "Safe Windows 11 storage investigator & Recycle-Bin-first cleanup planner (v3.0.0)."
+  default_prompt: "Investigate disk usage safely using disk-investigator and summarize findings before proposing any cleanup plan."
+
+policy:
+  allow_implicit_invocation: false
+
+dependencies:
+  tools:
+    - type: executable
+      value: disk-investigator.exe
+      description: "Compiled standalone Disk Investigator binary on Windows PATH (or python -m disk_investigator from source)."

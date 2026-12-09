@@ -1,6 +1,6 @@
 # Security Policy & Trust Architecture
 
-## Security Invariants (v2.6.0 Trust & Safety Foundation)
+## Security Invariants (v3.0.0 Trust & Safety Foundation)
 
 Disk Investigator is engineered with fail-closed security boundaries on Windows 11 NTFS systems:
 
@@ -26,20 +26,20 @@ Disk Investigator is engineered with fail-closed security boundaries on Windows 
    - Scope-unverified global CLI cache purges (`docker_builder`, `npm`, `pip`) are downgraded to `REVIEW_ONLY` across detectors, `ArtifactPolicyEngine`, `PlanGenerator`, `SafeExecutor`, and handlers (`DOCKER_PRUNE_SCOPE_UNVERIFIED` / `CLI_PURGE_SCOPE_UNVERIFIED`).
    - `UpdateEngine` rejects `prerelease` and `draft` releases so preview builds never auto-promote onto stable users.
 
-## Restricted Preview Gate & Deferred GA Blockers (v2.6.0 Pre-release)
+## Restricted Preview Gate & Deferred GA Blockers (v3.0.0 Pre-release)
 
-- Public `v2.6.0` binaries are published strictly as a **GitHub Pre-release (`Restricted Preview`)** and enforce `RestrictedPreviewRecycleBackend` (`RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION`) with no CLI flag, environment variable, or config override bypass until isolated post-release native verification completes.
+- Public `v3.0.0` binaries are published strictly as a **GitHub Pre-release (`Restricted Preview`)** and enforce `RestrictedPreviewRecycleBackend` (`RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION`) with no CLI flag, environment variable, or config override bypass until isolated post-release native verification completes.
 - **Mandatory Post-Release GA Blockers (`PV01–PV05`)**:
   - `PV01`: Native Windows verification of OS-disabled Recycle Bin (`NukeOnDelete=1` / Explorer policy).
   - `PV02`: Native Windows verification of Recycle Bin quota exhaustion & eviction safety.
   - `PV03`: Clean Python-free Windows 11 VM verification (`Level B`) across all 3 compiled EXEs.
   - `PV04`: Native isolated Windows Registry `HKCU\Environment\Path` lifecycle verification (without `DISK_INVESTIGATOR_SKIP_PATH_UPDATE`).
-  - `PV05`: Full regression verification upon re-enabling destructive recycle execution for a subsequent `v2.6.1+` release.
+  - `PV05`: Full regression verification upon re-enabling destructive recycle execution for a subsequent `v3.0.1+` GA release.
 
 ## Reporting Security Issues
 
 If you discover a safety bypass, TOCTOU gap, false-positive edge case, or packaging defect:
-- Open a security advisory or issue in [`codevcn/disk-cleaner`](https://github.com/codevcn/disk-cleaner/issues) with reproduction steps and platform details (Windows build, volume filesystem, BitBucket state).
+- Open a security advisory or issue in [`codevcn/disk-investigator`](https://github.com/codevcn/disk-investigator/issues) with reproduction steps and platform details (Windows build, volume filesystem, BitBucket state).
 - Do not include personal DPAPI blobs, local secret files, or private session logs in public issue reports.
 
 For deep design specifications, see:

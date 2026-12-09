@@ -29,7 +29,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install pyinstaller
 
-      - name: Package Standalone CLI (disk_investigator.exe)
+      - name: Package Onedir CLI (disk-investigator/disk-investigator.exe)
         run: |
           python build_exe.py
 
@@ -51,11 +51,11 @@ jobs:
 
       - name: Verify Executable Functionality & Smoke Tests
         run: |
-          .\disk_investigator.exe --version
-          .\disk_investigator.exe doctor
-          .\disk_investigator.exe discover-capabilities
-          .\disk_investigator.exe investigate . --compact
-          .\disk_investigator.exe cleanup-plan . --compact
+          .\disk-investigator\disk-investigator.exe --version
+          .\disk-investigator\disk-investigator.exe doctor
+          .\disk-investigator\disk-investigator.exe discover-capabilities
+          .\disk-investigator\disk-investigator.exe investigate . --compact
+          .\disk-investigator\disk-investigator.exe cleanup-plan . --compact
           .\disk-investigator-setup.exe --version
           .\disk-investigator-setup.exe --help
           .\disk-investigator-uninstall.exe --version
@@ -64,8 +64,4 @@ jobs:
       - name: Generate Cryptographic SHA-256 Manifest
         shell: pwsh
         run: |
-          $setupHash = (Get-FileHash -Algorithm SHA256 .\disk-investigator-setup.exe).Hash.ToLower()
-          $uninstHash = (Get-FileHash -Algorithm SHA256 .\disk-investigator-uninstall.exe).Hash.ToLower()
-          $cliHash = (Get-FileHash -Algorithm SHA256 .\disk_investigator.exe).Hash.ToLower()
-          "$setupHash  disk-investigator-setup.exe`n$uninstHash  disk-investigator-uninstall.exe`n$cliHash  disk_investigator.exe" | Out-File -Encoding utf8 SHA256SUMS.txt
-          Get-Content SHA256SUMS.txt
+          python -c "from pathlib import Path; from build_provenance_helper import write_release_sha256sums; print(write_release_sha256sums(Path('.').resolve(), ['disk-investigator-setup.exe', 'disk-investigator-uninstall.exe']).read_text(encoding='utf-8'))"

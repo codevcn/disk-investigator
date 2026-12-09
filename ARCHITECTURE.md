@@ -12,12 +12,13 @@ The system enforces a strict, layered separation between **Reasoning**, **Ecosys
                                                  ▼
                                +-----------------------------------+
                                |        GOOGLE ANTIGRAVITY         |
-                               |       Skill: /disk-cleanup        |
+                               |      Skill: /disk-investigator      |
                                +-----------------------------------+
                                                  │
                                                  ▼ (Subprocess CLI)
                       +───────────────────────────────────────────────────────+
-                      |         disk_investigator Investigation Service       |
+                      | Disk Investigator Harness (disk-investigator.exe /   |
+                      |                    python -m disk_investigator)       |
                       |                                                       |
                       |   [path_policy.py]       [capabilities.py]            |
                       |   - Windows Junctions    - Host diagnostics           |
@@ -111,4 +112,4 @@ The system enforces a strict, layered separation between **Reasoning**, **Ecosys
 | **Safe Executor** | `cleanup/safe_executor.py` | Enforces Schema `v3` strict parsing, expiry, concurrency lease, Native Tkinter GUI single-use `ApprovalGrant`, policy/structure validation, tri-state process guard, COM `IFileOperation` + `PreDeleteItem` TOCTOU checks, and `RestrictedPreviewRecycleBackend` (`RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION`) on public preview builds. |
 | **Platform Win32** | `platform/windows/` | DPAPI key storage + owner-only DACL, NTFS identity & `sha256-stat-tree-v1`, fixed-volume/ADS/placeholder checks, pure `ctypes` COM `IFileOperation` Recycle Bin & restore. |
 | **Declarative Rules** | `detectors/rule_engine/`, `rules/` | Stdlib JSON schema `v1.0` validator & bounded non-reparse matcher covering 13 priority browser/dev/Android/AI-agent ecosystems. |
-| **Portable Skill** | `skills/disk-cleanup/` | Multi-agent skill package (`SKILL.md`, `agents/openai.yaml`, `adapters/claude-code/SKILL.md`, `references/*`). |
+| **Portable Skill** | `skills/disk-investigator/` | Multi-agent skill package (`SKILL.md`, `agents/openai.yaml`, `adapters/claude-code/SKILL.md`, `references/*`). |

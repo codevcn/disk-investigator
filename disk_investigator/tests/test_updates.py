@@ -30,6 +30,7 @@ from installer import (
     release_update_lock,
     install,
 )
+from disk_investigator.lifecycle import adopt_handoff_lease
 from disk_investigator.updates import (
     BackgroundRefreshManager,
     CacheFreshness,
@@ -52,7 +53,7 @@ class TestUpdateSubsystem(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.base_dir = Path(self.temp_dir.name)
-        self.cache_mgr = UpdateCacheManager(base_dir=self.base_dir, repo="codevcn/disk-cleaner")
+        self.cache_mgr = UpdateCacheManager(base_dir=self.base_dir, repo="codevcn/disk-investigator")
         self.engine = UpdateEngine(self.cache_mgr)
 
     def tearDown(self):
@@ -73,7 +74,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         now = time.time()
         fresh_cache = UpdateCache(
             schema_version=1,
-            repo="codevcn/disk-cleaner",
+            repo="codevcn/disk-investigator",
             current_version="2.3.2",
             latest_version="2.3.2",
             checked_at=now - 3600,  # 1 hour ago
@@ -93,7 +94,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         now = time.time()
         stale_cache = UpdateCache(
             schema_version=1,
-            repo="codevcn/disk-cleaner",
+            repo="codevcn/disk-investigator",
             current_version="2.3.2",
             latest_version="2.3.2",
             checked_at=now - 100000,  # >24 hours ago
@@ -146,7 +147,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         now = time.time()
         stale_cache = UpdateCache(
             schema_version=1,
-            repo="codevcn/disk-cleaner",
+            repo="codevcn/disk-investigator",
             current_version="2.3.2",
             latest_version="2.4.0",
             checked_at=now - 100000,
@@ -168,7 +169,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         mock_get_rel.return_value = ReleaseInfo(
             tag="v2.4.0",
             version="2.4.0",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.0",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.4.0",
             published_at="2026-11-05T00:00:00Z",
             release_name="v2.4.0",
         )
@@ -182,10 +183,10 @@ class TestUpdateSubsystem(unittest.TestCase):
         now = time.time()
         fresh_update_cache = UpdateCache(
             schema_version=1,
-            repo="codevcn/disk-cleaner",
+            repo="codevcn/disk-investigator",
             current_version="2.3.2",
             latest_version="2.4.0",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.0",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.4.0",
             checked_at=now - 60,
             update_available=True,
             freshness=CacheFreshness.FRESH,
@@ -200,7 +201,7 @@ class TestUpdateSubsystem(unittest.TestCase):
 
             self.assertEqual(out, "", "stdout must remain 100% clean for JSON envelopes")
             self.assertIn("[disk-investigator] Notice: New version v2.4.0 available", err)
-            self.assertIn("disk_investigator update --yes", err)
+            self.assertIn("disk-investigator update --yes", err)
             # Must NOT contain obsolete script references or emojis
             self.assertNotIn("update.cmd", err)
             self.assertNotIn("python update_from_github.py", err)
@@ -225,7 +226,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         mock_client.get_latest_release.return_value = ReleaseInfo(
             tag="v2.3.2",
             version="2.3.2",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.3.2",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.3.2",
             published_at="",
             release_name="",
         )
@@ -239,7 +240,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         mock_client.get_latest_release.return_value = ReleaseInfo(
             tag="v2.4.0",
             version="2.4.0",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.0",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.4.0",
             published_at="",
             release_name="",
         )
@@ -260,7 +261,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         mock_client.get_latest_release.return_value = ReleaseInfo(
             tag="v2.4.0",
             version="2.4.0",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.0",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.4.0",
             published_at="",
             release_name="",
             assets={
@@ -278,7 +279,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         mock_client.get_latest_release.return_value = ReleaseInfo(
             tag="v2.4.0",
             version="2.4.0",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.0",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.4.0",
             published_at="",
             release_name="",
             assets={
@@ -327,7 +328,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         mock_client.get_latest_release.return_value = ReleaseInfo(
             tag="v2.4.0",
             version="2.4.0",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.0",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.4.0",
             published_at="",
             release_name="",
             assets={
@@ -413,7 +414,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         mock_client.get_latest_release.return_value = ReleaseInfo(
             tag="v2.4.0",
             version="2.4.0",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.0",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.4.0",
             published_at="",
             release_name="",
             assets={
@@ -535,13 +536,13 @@ class TestUpdateSubsystem(unittest.TestCase):
 
     # --- Gate 28: Guaranteed Receipt and Lock Release on Failure Paths ---
     def test_installer_guaranteed_receipt_and_lock_release_on_all_exits(self):
-        """UPDATE-FINAL-28: Installer writes receipt and releases lock even when payload is missing."""
+        """UPDATE-FINAL-28: Installer writes receipt, releases its own lock on exit, and fails closed preserving malformed foreign lock."""
         receipt_file = self.base_dir / "failure_receipt.json"
         updates_dir = self.base_dir / "DiskInvestigator" / "updates"
         updates_dir.mkdir(parents=True, exist_ok=True)
         lock_file = updates_dir / "update.lock"
-        lock_file.write_text("active_lock", encoding="utf-8")
 
+        # (a) Clean start: installer acquires own lock and releases it on missing-payload exit
         with patch.dict(os.environ, {"LOCALAPPDATA": str(self.base_dir)}):
             with patch("installer.get_resource_path", return_value=Path("/nonexistent/payload.exe")):
                 ok = install(silent=True, update_result=receipt_file)
@@ -550,35 +551,59 @@ class TestUpdateSubsystem(unittest.TestCase):
                 rec = json.loads(receipt_file.read_text(encoding="utf-8"))
                 self.assertEqual(rec["status"], "failed")
                 self.assertIn("Không tìm thấy tệp nhị phân", rec["error_message"])
-                self.assertFalse(lock_file.exists(), "update.lock must be cleaned up on failure")
+                self.assertFalse(lock_file.exists(), "Own update.lock must be cleaned up on failure")
+
+        # (b) Pre-existing malformed foreign lock: fail closed and preserve foreign lock intact
+        lock_file.write_text("active_lock", encoding="utf-8")
+        receipt_foreign = self.base_dir / "foreign_lock_receipt.json"
+        with patch.dict(os.environ, {"LOCALAPPDATA": str(self.base_dir)}):
+            with patch("installer.get_resource_path", return_value=Path("/nonexistent/payload.exe")):
+                ok_foreign = install(silent=True, update_result=receipt_foreign)
+                self.assertFalse(ok_foreign)
+                self.assertTrue(lock_file.exists(), "Malformed foreign update.lock must be preserved intact (Fail-Closed)")
+                self.assertEqual(lock_file.read_text(encoding="utf-8"), "active_lock")
 
     # --- Gate 29: End-to-End Upgrade from Previous Version ---
     def test_upgrade_from_previous_version_e2e(self):
-        """UPDATE-FINAL-29: Real E2E upgrade replaces older version and records success receipt."""
+        """UPDATE-FINAL-29: Real E2E upgrade replaces older v2.6.0 installation and records success receipt."""
         install_dir = self.base_dir / "DiskInvestigator"
         bin_dir = install_dir / "bin"
-        skill_dir = self.base_dir / "skills" / "disk-cleanup"
+        legacy_skill_dir = self.base_dir / "skills" / "disk-cleanup"
+        skill_dir = self.base_dir / "skills" / "disk-investigator"
         skill_ref_dir = skill_dir / "references"
         bin_dir.mkdir(parents=True, exist_ok=True)
+        legacy_skill_dir.mkdir(parents=True, exist_ok=True)
         skill_ref_dir.mkdir(parents=True, exist_ok=True)
 
-        # 1. Simulate older installed state (v2.3.2)
+        # 1. Simulate older installed state (v2.6.0)
         old_bin = bin_dir / "disk_investigator.exe"
-        old_bin.write_bytes(b"OLD_BINARY_V232")
-        old_skill = skill_dir / "SKILL.md"
+        old_bin.write_bytes(b"OLD_BINARY_V260")
+        old_skill = legacy_skill_dir / "SKILL.md"
         old_skill.write_text("# Old Skill", encoding="utf-8")
         manifest_file = install_dir / "install_manifest.json"
-        manifest_file.write_text(json.dumps({"app_name": "Disk Investigator", "version": "2.3.2"}), encoding="utf-8")
+        manifest_file.write_text(
+            json.dumps(
+                {
+                    "app_name": "DiskInvestigator",
+                    "version": "2.6.0",
+                    "bin_file": str(old_bin),
+                    "bin_sha256": compute_sha256(old_bin),
+                    "skill_file": str(old_skill),
+                    "skill_sha256": compute_sha256(old_skill),
+                }
+            ),
+            encoding="utf-8",
+        )
 
-        # 2. Prepare staging payloads for new version
+        # 2. Prepare staging payloads for new v3.0.0 version
         payload_dir = self.base_dir / "payload"
         payload_dir.mkdir(parents=True, exist_ok=True)
-        new_bin = payload_dir / "disk_investigator.exe"
-        new_bin.write_bytes(b"NEW_BINARY_V241")
+        new_bin = payload_dir / "disk-investigator.exe"
+        new_bin.write_bytes(b"NEW_BINARY_V300")
         new_skill = payload_dir / "SKILL.md"
-        new_skill.write_text("# New Skill v2.4.1", encoding="utf-8")
+        new_skill.write_text("# New Skill v3.0.0", encoding="utf-8")
         new_readme = payload_dir / "README.md"
-        new_readme.write_text("# Readme v2.4.1", encoding="utf-8")
+        new_readme.write_text("# Readme v3.0.0", encoding="utf-8")
 
         receipt_file = self.base_dir / "upgrade_receipt.json"
 
@@ -590,46 +615,63 @@ class TestUpdateSubsystem(unittest.TestCase):
                 with patch("installer.get_resource_path", side_effect=mock_get_resource):
                     with patch("installer.add_bin_to_user_path", return_value=(True, False)):
                         with patch("installer.run_smoke_test", return_value=True):
-                            with patch("installer.get_installer_version", return_value="2.4.1"):
+                            with patch("installer.get_installer_version", return_value="3.0.0"):
                                 ok = install(silent=True, update_result=receipt_file)
                                 self.assertTrue(ok)
 
-        # Verify files and manifest are upgraded
-        self.assertEqual(old_bin.read_bytes(), b"NEW_BINARY_V241")
-        self.assertEqual(old_skill.read_text(encoding="utf-8"), "# New Skill v2.4.1")
+        # Verify files and manifest are migrated to v3.0.0 cleanly
+        installed_bin = bin_dir / "disk-investigator.exe"
+        installed_skill = skill_dir / "SKILL.md"
+        self.assertEqual(installed_bin.read_bytes(), b"NEW_BINARY_V300")
+        self.assertEqual(installed_skill.read_text(encoding="utf-8"), "# New Skill v3.0.0")
+        self.assertFalse(old_bin.exists())
+        self.assertFalse(old_skill.exists())
         updated_manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-        self.assertEqual(updated_manifest["version"], "2.4.1")
+        self.assertEqual(updated_manifest["version"], "3.0.0")
 
         # Verify receipt
         self.assertTrue(receipt_file.exists())
         receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
         self.assertEqual(receipt["status"], "success")
-        self.assertEqual(receipt["from_version"], "2.3.2")
-        self.assertEqual(receipt["to_version"], "2.4.1")
+        self.assertEqual(receipt["from_version"], "2.6.0")
+        self.assertEqual(receipt["to_version"], "3.0.0")
         self.assertFalse(receipt["rollback_attempted"])
 
     # --- Gate 30: End-to-End Upgrade Rollback on Failure ---
     def test_failed_update_preserves_previous_version_and_records_rollback_receipt(self):
-        """UPDATE-FINAL-30: Failure during installation triggers rollback, restores original files and records failure."""
+        """UPDATE-FINAL-30: Failure during v2.6.0->v3.0.0 triggers rollback, restores usable v2.6.0 and records failure."""
         install_dir = self.base_dir / "DiskInvestigator"
         bin_dir = install_dir / "bin"
-        skill_dir = self.base_dir / "skills" / "disk-cleanup"
+        legacy_skill_dir = self.base_dir / "skills" / "disk-cleanup"
+        skill_dir = self.base_dir / "skills" / "disk-investigator"
         skill_ref_dir = skill_dir / "references"
         bin_dir.mkdir(parents=True, exist_ok=True)
-        skill_ref_dir.mkdir(parents=True, exist_ok=True)
+        legacy_skill_dir.mkdir(parents=True, exist_ok=True)
 
-        # 1. Older installed state (v2.3.2)
+        # 1. Older installed state (v2.6.0)
         old_bin = bin_dir / "disk_investigator.exe"
-        old_bin.write_bytes(b"ORIGINAL_BINARY_V232")
-        old_skill = skill_dir / "SKILL.md"
-        old_skill.write_text("# Original Skill v2.3.2", encoding="utf-8")
+        old_bin.write_bytes(b"ORIGINAL_BINARY_V260")
+        old_skill = legacy_skill_dir / "SKILL.md"
+        old_skill.write_text("# Original Skill v2.6.0", encoding="utf-8")
         manifest_file = install_dir / "install_manifest.json"
-        manifest_file.write_text(json.dumps({"app_name": "Disk Investigator", "version": "2.3.2"}), encoding="utf-8")
+        manifest_file.write_text(
+            json.dumps(
+                {
+                    "app_name": "DiskInvestigator",
+                    "version": "2.6.0",
+                    "bin_file": str(old_bin),
+                    "bin_sha256": compute_sha256(old_bin),
+                    "skill_file": str(old_skill),
+                    "skill_sha256": compute_sha256(old_skill),
+                }
+            ),
+            encoding="utf-8",
+        )
 
         # 2. Staging payloads
         payload_dir = self.base_dir / "payload"
         payload_dir.mkdir(parents=True, exist_ok=True)
-        new_bin = payload_dir / "disk_investigator.exe"
+        new_bin = payload_dir / "disk-investigator.exe"
         new_bin.write_bytes(b"CORRUPT_OR_FAILING_PAYLOAD")
         new_skill = payload_dir / "SKILL.md"
         new_skill.write_text("# Corrupt Skill", encoding="utf-8")
@@ -647,23 +689,27 @@ class TestUpdateSubsystem(unittest.TestCase):
                     with patch("installer.add_bin_to_user_path", return_value=(True, False)):
                         # Force smoke test failure
                         with patch("installer.run_smoke_test", return_value=False):
-                            with patch("installer.get_installer_version", return_value="2.4.1"):
+                            with patch("installer.get_installer_version", return_value="3.0.0"):
                                 ok = install(silent=True, update_result=receipt_file)
                                 self.assertFalse(ok)
 
-        # Verify rollback preserved original state
-        self.assertEqual(old_bin.read_bytes(), b"ORIGINAL_BINARY_V232")
-        self.assertEqual(old_skill.read_text(encoding="utf-8"), "# Original Skill v2.3.2")
+        # Verify rollback preserved original v2.6.0 usable installation
+        self.assertTrue(old_bin.exists())
+        self.assertEqual(old_bin.read_bytes(), b"ORIGINAL_BINARY_V260")
+        self.assertFalse((bin_dir / "disk-investigator.exe").exists())
+        self.assertTrue(old_skill.exists())
+        self.assertEqual(old_skill.read_text(encoding="utf-8"), "# Original Skill v2.6.0")
+        self.assertFalse((skill_dir / "SKILL.md").exists())
         preserved_manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-        self.assertEqual(preserved_manifest["version"], "2.3.2")
+        self.assertEqual(preserved_manifest["version"], "2.6.0")
 
         # Verify receipt records failure and rollback
         self.assertTrue(receipt_file.exists())
         receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
         self.assertEqual(receipt["status"], "failed")
         self.assertTrue(receipt["rollback_attempted"])
-        self.assertEqual(receipt["from_version"], "2.3.2")
-        self.assertEqual(receipt["to_version"], "2.4.1")
+        self.assertEqual(receipt["from_version"], "2.6.0")
+        self.assertEqual(receipt["to_version"], "3.0.0")
 
     # --- Gate 31: Update Lock Transfer Fail-Closed Invariant ---
     @patch("subprocess.Popen")
@@ -684,7 +730,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         mock_client.get_latest_release.return_value = ReleaseInfo(
             tag="v2.4.2",
             version="2.4.2",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.2",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.4.2",
             published_at="",
             release_name="",
             assets={
@@ -709,19 +755,43 @@ class TestUpdateSubsystem(unittest.TestCase):
             mock_proc.terminate.assert_called_once()
             self.assertFalse(self.engine.update_lock_file.exists(), "Staging lock must be released on abort")
 
-    # --- Gate 32: Lock Owner Access Denied is Not Treated as Dead ---
+    # --- Gate 32: Lock Owner Access Denied & Malformed Aged Locks Never Reclaimed (B07) ---
     def test_lock_owner_access_denied_is_not_treated_as_dead(self):
-        """UPDATE-FINAL-32: Unknown lock owner state (Access Denied) fails closed within active safety window."""
+        """UPDATE-FINAL-32 / B07: Unknown owner state and malformed foreign locks fail closed regardless of lock age."""
         self.engine.update_lock_file.parent.mkdir(parents=True, exist_ok=True)
+        stale_ts = time.time() - 7200  # 2 hours ago (> 10m legacy timeout)
+
+        # (a) Recent UNKNOWN owner PID fails closed
         self.engine.update_lock_file.write_text(json.dumps({
+            "update_id": "tx-unk-recent",
             "owner_pid": 55555,
             "phase": "staging",
-            "time": time.time() - 30,  # 30 seconds ago
+            "time": time.time() - 30,
         }), encoding="utf-8")
-
         with patch("disk_investigator.updates.update_engine.check_pid_state", return_value=PidWaitState.UNKNOWN):
-            acquired = self.engine.acquire_update_lock()
-            self.assertFalse(acquired, "Must not steal lock when owner state is UNKNOWN within safety window")
+            self.assertFalse(self.engine.acquire_update_lock(), "Must not steal lock when owner state is UNKNOWN")
+            self.assertTrue(self.engine.update_lock_file.exists())
+
+        # (b) Aged UNKNOWN owner PID (2 hours old) ALSO fails closed & preserves original bytes
+        aged_unk_bytes = json.dumps({
+            "update_id": "tx-unk-aged",
+            "owner_pid": 55555,
+            "phase": "staging",
+            "time": stale_ts,
+        }).encode("utf-8")
+        self.engine.update_lock_file.write_bytes(aged_unk_bytes)
+        os.utime(str(self.engine.update_lock_file), (stale_ts, stale_ts))
+        with patch("disk_investigator.updates.update_engine.check_pid_state", return_value=PidWaitState.UNKNOWN):
+            self.assertFalse(self.engine.acquire_update_lock(), "Aged UNKNOWN lock must fail closed without deletion")
+            self.assertEqual(self.engine.update_lock_file.read_bytes(), aged_unk_bytes)
+
+        # (c) Aged malformed lock (2 hours old) ALSO fails closed & preserves original bytes
+        aged_malformed = b"{corrupt-aged-update-lock"
+        self.engine.update_lock_file.write_bytes(aged_malformed)
+        os.utime(str(self.engine.update_lock_file), (stale_ts, stale_ts))
+        self.assertFalse(self.engine.acquire_update_lock(), "Aged malformed lock must fail closed without deletion")
+        self.assertEqual(self.engine.update_lock_file.read_bytes(), aged_malformed)
+        self.engine.update_lock_file.unlink(missing_ok=True)
 
     # --- Gate 33: Live Installer Lock Not Recovered Only Due to Age ---
     def test_live_installer_lock_not_recovered_only_due_to_age(self):
@@ -780,7 +850,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         mock_client.get_latest_release.return_value = ReleaseInfo(
             tag="v2.4.3",
             version="2.4.3",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.3",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.4.3",
             published_at="",
             release_name="",
             assets={
@@ -825,7 +895,7 @@ class TestUpdateSubsystem(unittest.TestCase):
         mock_client.get_latest_release.return_value = ReleaseInfo(
             tag="v2.4.3",
             version="2.4.3",
-            release_url="https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.3",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.4.3",
             published_at="",
             release_name="",
             assets={
@@ -858,11 +928,11 @@ class TestUpdateSubsystem(unittest.TestCase):
             local_app = env_root / "LocalAppData"
             user_prof = env_root / "UserProfile"
             bin_dir = local_app / "DiskInvestigator" / "bin"
-            skill_dir = user_prof / ".gemini" / "config" / "skills" / "disk-cleanup"
+            skill_dir = user_prof / ".gemini" / "config" / "skills" / "disk-investigator"
             bin_dir.mkdir(parents=True, exist_ok=True)
             skill_dir.mkdir(parents=True, exist_ok=True)
 
-            target_exe = bin_dir / "disk_investigator.exe"
+            target_exe = bin_dir / "disk-investigator.exe"
             target_exe.write_bytes(b"ORIGINAL_UNTOUCHED_BIN")
 
             updates_dir = local_app / "DiskInvestigator" / "updates"
@@ -932,7 +1002,7 @@ class TestUpdateSubsystem(unittest.TestCase):
             bin_dir.mkdir(parents=True, exist_ok=True)
             updates_dir.mkdir(parents=True, exist_ok=True)
 
-            target_exe = bin_dir / "disk_investigator.exe"
+            target_exe = bin_dir / "disk-investigator.exe"
             target_exe.write_bytes(b"EXISTING_STABLE_BINARY")
 
             cache_mgr = UpdateCacheManager(base_dir=updates_dir)
@@ -973,6 +1043,130 @@ class TestUpdateSubsystem(unittest.TestCase):
                 self.assertTrue(engine_b.update_lock_file.exists(), "Updater B's active lock must remain intact")
                 current_lock = json.loads(engine_b.update_lock_file.read_text(encoding="utf-8"))
                 self.assertEqual(current_lock["update_id"], new_tx_id)
+
+    def test_s1_r2_b03_cache_and_receipt_preserve_preexisting_tmp_pid_files(self):
+        """S1-R2 B03 / A05-A06: UpdateCacheManager writes never overwrite pre-existing .tmp_<pid> files."""
+        with tempfile.TemporaryDirectory() as tmp_env:
+            updates_dir = Path(tmp_env) / "updates"
+            updates_dir.mkdir(parents=True, exist_ok=True)
+            mgr = UpdateCacheManager(base_dir=updates_dir)
+            cache_tmp = mgr.cache_file.with_suffix(f".tmp_{os.getpid()}")
+            rec_tmp = mgr.receipt_file.with_suffix(f".tmp_{os.getpid()}")
+            cache_tmp.write_bytes(b"KEEP_CACHE_TMP")
+            rec_tmp.write_bytes(b"KEEP_RECEIPT_TMP")
+
+            self.assertTrue(mgr.write_cache(UpdateCache(schema_version=1, current_version="3.0.0", latest_version="3.0.0")))
+            self.assertTrue(mgr.write_receipt(UpdateReceipt(status="success", from_version="2.6.0", to_version="3.0.0", completed_at="now")))
+            self.assertEqual(cache_tmp.read_bytes(), b"KEEP_CACHE_TMP")
+            self.assertEqual(rec_tmp.read_bytes(), b"KEEP_RECEIPT_TMP")
+
+    def test_s1_r2_a12_handoff_requires_update_id_and_exact_target_version(self):
+        """S1-R2 B06 / A12: wait_for_pid without update_id fails closed; missing or mismatched target_version rejected."""
+        with tempfile.TemporaryDirectory() as tmp_env:
+            env_root = Path(tmp_env)
+            local_app = env_root / "LocalAppData"
+            user_prof = env_root / "UserProfile"
+            bin_dir = local_app / "DiskInvestigator" / "bin"
+            updates_dir = local_app / "DiskInvestigator" / "updates"
+            bin_dir.mkdir(parents=True, exist_ok=True)
+            updates_dir.mkdir(parents=True, exist_ok=True)
+            target_exe = bin_dir / "disk-investigator.exe"
+            target_exe.write_bytes(b"ORIGINAL_EXE")
+            lock_file = updates_dir / "update.lock"
+            receipt_file = env_root / "handoff_reject_receipt.json"
+
+            # Valid-looking PID lock MUST NOT authorize wait_for_pid without update_id
+            lock_file.write_text(
+                json.dumps({
+                    "update_id": "uid-present",
+                    "owner_pid": os.getpid(),
+                    "phase": "installer",
+                    "target_version": __version__,
+                    "time": time.time(),
+                }),
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {"LOCALAPPDATA": str(local_app), "USERPROFILE": str(user_prof)}):
+                with patch("installer.wait_for_pid_to_exit", return_value=PidWaitState.EXITED):
+                    self.assertFalse(install(silent=True, wait_for_pid=1234, update_result=receipt_file, update_id=None))
+                    self.assertEqual(target_exe.read_bytes(), b"ORIGINAL_EXE")
+
+            # adopt_handoff_lease rejects missing expected_update_id, missing lock target_version, and mismatch
+            self.assertIsNone(adopt_handoff_lease(lock_file, expected_version=__version__, expected_update_id=None)[0])
+            lock_file.write_text(
+                json.dumps({
+                    "update_id": "uid-no-ver",
+                    "owner_pid": os.getpid(),
+                    "phase": "installer",
+                    "time": time.time(),
+                }),
+                encoding="utf-8",
+            )
+            self.assertIsNone(adopt_handoff_lease(lock_file, expected_version=__version__, expected_update_id="uid-no-ver")[0])
+            lock_file.write_text(
+                json.dumps({
+                    "update_id": "uid-wrong-ver",
+                    "owner_pid": os.getpid(),
+                    "phase": "installer",
+                    "target_version": "2.9.9",
+                    "time": time.time(),
+                }),
+                encoding="utf-8",
+            )
+            self.assertIsNone(adopt_handoff_lease(lock_file, expected_version=__version__, expected_update_id="uid-wrong-ver")[0])
+
+    def test_stale_cross_version_cache_invalidates_offline(self):
+        """Cache written for an older binary version (e.g., 2.0.3 -> 2.0.4) expires cleanly under 3.0.0."""
+        now = time.time()
+        old_cache = UpdateCache(
+            schema_version=1,
+            repo="codevcn/disk-investigator",
+            current_version="2.0.3",
+            latest_version="2.0.4",
+            release_url="https://github.com/codevcn/disk-investigator/releases/tag/v2.0.4",
+            checked_at=now - 60,
+            update_available=True,
+            freshness=CacheFreshness.FRESH,
+        )
+        self.cache_mgr.write_cache(old_cache)
+
+        res = self.engine.check_update_status(current_version="3.0.0", force_network=False)
+        self.assertEqual(res["freshness"], CacheFreshness.EXPIRED.value)
+        self.assertEqual(res["current_version"], "3.0.0")
+        self.assertEqual(res["latest_version"], "3.0.0")
+        self.assertFalse(res["update_available"])
+
+        # Same if cached latest_version >= current_version, but recorded for another current_version
+        mismatched_cur = UpdateCache(
+            schema_version=1,
+            repo="codevcn/disk-investigator",
+            current_version="2.6.0",
+            latest_version="3.1.0",
+            checked_at=now - 60,
+            update_available=True,
+            freshness=CacheFreshness.FRESH,
+        )
+        self.cache_mgr.write_cache(mismatched_cur)
+        res_mismatch = self.cache_mgr.read_cache("3.0.0")
+        self.assertEqual(res_mismatch.freshness, CacheFreshness.EXPIRED)
+        self.assertEqual(res_mismatch.latest_version, "3.0.0")
+        self.assertFalse(res_mismatch.update_available)
+
+        # Valid same-version fresh cache remains fresh
+        same_ver = UpdateCache(
+            schema_version=1,
+            repo="codevcn/disk-investigator",
+            current_version="3.0.0",
+            latest_version="3.1.0",
+            checked_at=now - 60,
+            update_available=True,
+            freshness=CacheFreshness.FRESH,
+        )
+        self.cache_mgr.write_cache(same_ver)
+        res_ok = self.cache_mgr.read_cache("3.0.0")
+        self.assertEqual(res_ok.freshness, CacheFreshness.FRESH)
+        self.assertEqual(res_ok.latest_version, "3.1.0")
+        self.assertTrue(res_ok.update_available)
 
 
 if __name__ == "__main__":

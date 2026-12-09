@@ -287,7 +287,7 @@ def build_parser() -> argparse.ArgumentParser:
     # Command: check-update
     check_update_parser = subparsers.add_parser(
         "check-update",
-        help="Check GitHub for newer versions of disk_investigator",
+        help="Check GitHub for newer versions of Disk Investigator",
     )
     check_update_parser.add_argument(
         "--force",
@@ -298,7 +298,7 @@ def build_parser() -> argparse.ArgumentParser:
     # Command: update
     update_parser = subparsers.add_parser(
         "update",
-        help="Download and install the latest official release of disk_investigator",
+        help="Download and install the latest official release of Disk Investigator",
     )
     update_parser.add_argument(
         "--yes", "-y",

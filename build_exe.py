@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-build_exe.py - Standalone Single-File Executable Packaging Script
+build_exe.py - Standalone Onedir CLI Packaging Script
 for disk_investigator (AI-native Windows 11 Disk Investigation Harness).
 
 Rules enforced:
-1. Outputs exactly ONE executable into the project root folder: 'disk_investigator.exe'.
-2. Before packaging (especially from the 2nd time onwards), automatically removes any existing
-   executable in the root directory to guarantee a clean build and identical filename.
-3. Automatically cleans up all temporary PyInstaller directories (build, dist, .spec).
-4. Records every build event into 'build_history.json' with build number, version, ISO timestamp,
-   file size, SHA-256 digest, Python/PyInstaller runtime environment, and duration.
-5. Verifies the newly compiled executable post-build.
+1. Outputs `--onedir` runtime folder into the project root: 'disk-investigator/'
+   (`disk-investigator/disk-investigator.exe` + `disk-investigator/_internal/`),
+   eliminating repeated `--onefile` `_MEI*` unpack startup latency on every CLI call.
+2. Removes any stale legacy single-file 'disk-investigator.exe' in project root
+   and cleans temporary PyInstaller directories (build, dist, .spec).
+3. Records every build event into 'build_history.json' with build number, version, ISO timestamp,
+   file/runtime size, SHA-256 digest, Python/PyInstaller runtime environment, and duration.
+4. Verifies the newly compiled executable post-build via `--version` and `doctor` gates.
 """
 
 from __future__ import annotations
@@ -25,15 +26,26 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from build_provenance_helper import (
+    collect_onedir_runtime_summary,
+    record_exe_build_provenance,
+    sha256_file,
+)
+from disk_investigator.lifecycle.safety import swap_staged_directory
 
 # Root directory of the repository
 ROOT_DIR = Path(__file__).resolve().parent
 ENTRY_POINT = ROOT_DIR / "disk_investigator" / "__main__.py"
 HISTORY_FILE = ROOT_DIR / "build_history.json"
-TARGET_EXE_NAME = "disk_investigator.exe"
-TARGET_EXE_PATH = ROOT_DIR / TARGET_EXE_NAME
+TARGET_BUNDLE_NAME = "disk-investigator"
+TARGET_EXE_NAME = "disk-investigator.exe"
+TARGET_DIR_PATH = ROOT_DIR / TARGET_BUNDLE_NAME
+TARGET_EXE_PATH = TARGET_DIR_PATH / TARGET_EXE_NAME
+LEGACY_ROOT_ONEFILE_EXE = ROOT_DIR / TARGET_EXE_NAME
 ICON_FILE = ROOT_DIR / "assets" / "app_icon.ico"
 
 # Temporary directories used during PyInstaller compilation
@@ -74,40 +86,63 @@ def format_bytes(size: int) -> str:
 
 def check_target_lock() -> None:
     """
-    Checks if the target binary is locked by a running process.
+    Checks if the target binary or active runtime DLLs/PYDs are locked by a running process.
     Raises PermissionError early before starting compilation.
     """
+    probe_paths: List[Path] = []
     if TARGET_EXE_PATH.exists():
+        probe_paths.append(TARGET_EXE_PATH)
+    if LEGACY_ROOT_ONEFILE_EXE.exists():
+        probe_paths.append(LEGACY_ROOT_ONEFILE_EXE)
+    internal_dir = TARGET_DIR_PATH / "_internal"
+    if internal_dir.is_dir():
+        for rt in sorted(internal_dir.iterdir(), key=lambda p: p.name):
+            if rt.is_file() and rt.suffix.lower() in (".dll", ".pyd"):
+                probe_paths.append(rt)
+                if len(probe_paths) >= 12:
+                    break
+
+    for target_p in probe_paths:
         try:
-            # Try opening in append mode to check if Windows file lock is active
-            with open(TARGET_EXE_PATH, "a+b"):
+            with open(target_p, "a+b"):
                 pass
         except PermissionError as pe:
-            print(f"[ERROR] Cannot replace '{TARGET_EXE_NAME}': file is locked by a running process.")
-            print("[ERROR] Please terminate any running instances of disk_investigator.exe and try again.")
+            print(f"[ERROR] Cannot replace '{target_p.name}': file is locked by a running process.")
+            print("[ERROR] Please terminate any running instances of disk-investigator.exe or disk_investigator.exe and try again.")
             raise pe
         except OSError as oe:
-            print(f"[ERROR] Target binary check failed: {oe}")
+            print(f"[ERROR] Target binary check failed for '{target_p.name}': {oe}")
             raise oe
 
 
 def clean_project_executable() -> bool:
     """
-    Safely removes TARGET_EXE_PATH if it exists.
-    Strictly isolated: never deletes arbitrary .exe files.
+    Safely removes compiled `--onedir` runtime folder and any stale root `--onefile` binary.
     """
-    if TARGET_EXE_PATH.exists():
+    removed_any = False
+    if TARGET_DIR_PATH.exists():
         try:
-            TARGET_EXE_PATH.unlink()
-            print(f"[+] Removed project executable: {TARGET_EXE_NAME}")
-            return True
+            shutil.rmtree(TARGET_DIR_PATH)
+            print(f"[+] Removed project runtime folder: {TARGET_BUNDLE_NAME}/")
+            removed_any = True
         except PermissionError as pe:
-            print(f"[ERROR] Cannot delete '{TARGET_EXE_NAME}': file is locked by a running process.")
+            print(f"[ERROR] Cannot delete '{TARGET_BUNDLE_NAME}/': runtime is locked by a running process.")
             raise pe
         except OSError as oe:
-            print(f"[ERROR] Failed to delete '{TARGET_EXE_NAME}': {oe}")
+            print(f"[ERROR] Failed to delete '{TARGET_BUNDLE_NAME}/': {oe}")
             raise oe
-    return False
+    if LEGACY_ROOT_ONEFILE_EXE.exists():
+        try:
+            LEGACY_ROOT_ONEFILE_EXE.unlink()
+            print(f"[+] Removed stale legacy binary: {LEGACY_ROOT_ONEFILE_EXE.name}")
+            removed_any = True
+        except PermissionError as pe:
+            print(f"[ERROR] Cannot delete '{LEGACY_ROOT_ONEFILE_EXE.name}': file is locked by a running process.")
+            raise pe
+        except OSError as oe:
+            print(f"[ERROR] Failed to delete '{LEGACY_ROOT_ONEFILE_EXE.name}': {oe}")
+            raise oe
+    return removed_any
 
 
 def clean_temporary_build_dirs() -> None:
@@ -185,12 +220,12 @@ def build_executable(version_override: Optional[str] = None) -> bool:
     version = version_override or get_current_package_version()
 
     print(f"=======================================================")
-    print(f" Packaging disk_investigator v{version} as Standalone EXE ")
+    print(f" Packaging disk_investigator v{version} as Onedir CLI ")
     print(f"=======================================================")
     print(f"Python Runtime:    {sys.executable} ({platform.python_version()})")
     print(f"Platform:          {platform.system()} {platform.release()} ({platform.machine()})")
     print(f"Workspace Root:    {ROOT_DIR}")
-    print(f"Target Binary:     {TARGET_EXE_NAME}")
+    print(f"Target Output:     {TARGET_BUNDLE_NAME}/ ({TARGET_EXE_NAME})")
     print(f"=======================================================\n")
 
     # Step 1: Pre-build lock check on target executable
@@ -219,8 +254,8 @@ def build_executable(version_override: Optional[str] = None) -> bool:
     BUILD_WORK_DIR.mkdir(parents=True, exist_ok=True)
     BUILD_DIST_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Step 4: Run PyInstaller into temporary dist directory
-    print("[4/6] Compiling single-file binary with PyInstaller...")
+    # Step 4: Run PyInstaller into temporary dist directory (--onedir)
+    print("[4/6] Compiling onedir CLI runtime bundle with PyInstaller...")
     add_data_delimiter = ";" if sys.platform == "win32" else ":"
     rules_dir = ROOT_DIR / "disk_investigator" / "rules"
     cmd = [
@@ -229,8 +264,9 @@ def build_executable(version_override: Optional[str] = None) -> bool:
         "PyInstaller",
         "--noconfirm",
         "--clean",
-        "--onefile",
-        f"--name={TARGET_EXE_PATH.stem}",
+        "--onedir",
+        "--contents-directory=_internal",
+        f"--name={TARGET_BUNDLE_NAME}",
         f"--distpath={str(BUILD_DIST_DIR)}",
         f"--workpath={str(BUILD_WORK_DIR)}",
         f"--specpath={str(BUILD_WORK_DIR)}",
@@ -252,14 +288,16 @@ def build_executable(version_override: Optional[str] = None) -> bool:
         clean_temporary_build_dirs()
         return False
 
-    compiled_binary = BUILD_DIST_DIR / TARGET_EXE_NAME
-    if not compiled_binary.exists():
-        print(f"[ERROR] Expected binary not found at: {compiled_binary}")
+    compiled_dir = BUILD_DIST_DIR / TARGET_BUNDLE_NAME
+    compiled_binary = compiled_dir / TARGET_EXE_NAME
+    compiled_internal = compiled_dir / "_internal"
+    if not compiled_binary.is_file() or not compiled_internal.is_dir():
+        print(f"[ERROR] Expected onedir runtime not found at: {compiled_dir}")
         clean_temporary_build_dirs()
         return False
 
-    # Step 5: Verification Quality Gate on staging binary BEFORE replacing root executable
-    print("[5/6] Verifying staged executable (--version and doctor smoke test)...")
+    # Step 5: Verification Quality Gate on staging binary BEFORE replacing root output
+    print("[5/6] Verifying staged --onedir executable (--version and doctor smoke test)...")
     try:
         ver_proc = subprocess.run(
             [str(compiled_binary), "--version"],
@@ -298,26 +336,37 @@ def build_executable(version_override: Optional[str] = None) -> bool:
         return False
 
     # Step 6: Atomic swap into project root & cleanup
-    print("[6/6] Atomic swap of new binary to project root & recording history...")
+    print("[6/6] Atomic swap of new --onedir runtime to project root & recording history...")
+    staging_swap_dir = ROOT_DIR / f".staging_cli_{os.getpid()}_{uuid.uuid4().hex[:8]}"
     try:
-        os.replace(str(compiled_binary), str(TARGET_EXE_PATH))
+        shutil.move(str(compiled_dir), str(staging_swap_dir))
+        swap_staged_directory(staging_swap_dir, TARGET_DIR_PATH, trusted_root=ROOT_DIR)
+        if LEGACY_ROOT_ONEFILE_EXE.exists():
+            LEGACY_ROOT_ONEFILE_EXE.unlink()
     except Exception as e:
-        print(f"[ERROR] Failed atomic swap to {TARGET_EXE_PATH}: {e}")
+        print(f"[ERROR] Failed atomic swap to {TARGET_DIR_PATH}: {e}")
+        if staging_swap_dir.exists():
+            shutil.rmtree(staging_swap_dir, ignore_errors=True)
         clean_temporary_build_dirs()
         return False
 
     clean_temporary_build_dirs()
 
-    # Compute binary metadata from installed binary
+    # Compute binary & runtime bundle metadata
     file_size = TARGET_EXE_PATH.stat().st_size
     formatted_size = format_bytes(file_size)
     sha256_hash = compute_sha256(TARGET_EXE_PATH)
+    runtime_summary = collect_onedir_runtime_summary(TARGET_DIR_PATH)
+    bundle_size_bytes = runtime_summary["total_size"]
     duration_sec = time.time() - start_time
     iso_timestamp = datetime.datetime.now().astimezone().isoformat()
 
-    print(f"[+] Output executable: {TARGET_EXE_PATH.name}")
-    print(f"[+] File Size:         {formatted_size} ({file_size:,} bytes)")
-    print(f"[+] SHA-256 Digest:    {sha256_hash}")
+    print(f"[+] Output directory:  {TARGET_BUNDLE_NAME}/")
+    print(f"[+] Output executable: {TARGET_BUNDLE_NAME}/{TARGET_EXE_NAME}")
+    print(f"[+] EXE Size:          {formatted_size} ({file_size:,} bytes)")
+    print(f"[+] Bundle Size:       {format_bytes(bundle_size_bytes)} ({bundle_size_bytes:,} bytes, {runtime_summary['file_count']} files)")
+    print(f"[+] EXE SHA-256:       {sha256_hash}")
+    print(f"[+] Runtime Digest:    {runtime_summary['runtime_digest']}")
     print(f"[+] Build Time:        {duration_sec:.2f} seconds")
 
     # Update build_history.json
@@ -328,10 +377,14 @@ def build_executable(version_override: Optional[str] = None) -> bool:
     build_entry: Dict[str, Any] = {
         "build_number": next_build_number,
         "version": version,
+        "packaging_mode": "onedir",
         "timestamp": iso_timestamp,
-        "executable": TARGET_EXE_NAME,
+        "executable": f"{TARGET_BUNDLE_NAME}/{TARGET_EXE_NAME}",
         "file_size_bytes": file_size,
         "file_size_formatted": formatted_size,
+        "bundle_size_bytes": bundle_size_bytes,
+        "bundle_file_count": runtime_summary["file_count"],
+        "runtime_digest": runtime_summary["runtime_digest"],
         "sha256": sha256_hash,
         "build_duration_sec": round(duration_sec, 2),
         "python_version": platform.python_version(),
@@ -345,9 +398,42 @@ def build_executable(version_override: Optional[str] = None) -> bool:
     history_data["history"] = existing_history
     save_build_history(history_data)
 
+    pkg_dir = ROOT_DIR / "disk_investigator"
+    cli_sources: List[Path] = [
+        ENTRY_POINT,
+        Path(__file__),
+        ROOT_DIR / "build_provenance_helper.py",
+        ICON_FILE,
+    ]
+    for fp in sorted(pkg_dir.rglob("*")):
+        if fp.is_file() and "tests" not in fp.relative_to(pkg_dir).parts and "__pycache__" not in fp.parts:
+            cli_sources.append(fp)
+    expected_cli_embedded: Dict[str, str] = {}
+    if rules_dir.is_dir():
+        for rf in sorted(rules_dir.glob("*.json")):
+            expected_cli_embedded[f"disk_investigator/rules/{rf.name}"] = sha256_file(rf)
+
+    record_exe_build_provenance(
+        repo_root=ROOT_DIR,
+        target="cli",
+        version=version,
+        exe_path=TARGET_EXE_PATH,
+        build_cmd=cmd,
+        work_dir=BUILD_WORK_DIR,
+        dist_dir=BUILD_DIST_DIR,
+        pyinstaller_version=pyinstaller_version,
+        source_input_paths=cli_sources,
+        expected_embedded_hashes=expected_cli_embedded,
+        build_info_record=None,
+        exit_code=0,
+        packaging_mode="onedir",
+        runtime_dir=TARGET_DIR_PATH,
+    )
+    print(f"[+] Updated per-EXE provenance: build_provenance.json (target=cli)")
+
     print("\n=======================================================")
     print("           PACKAGING COMPLETED SUCCESSFULLY           ")
-    print(f" Build #{next_build_number} | v{version} | {TARGET_EXE_NAME} ")
+    print(f" Build #{next_build_number} | v{version} | {TARGET_BUNDLE_NAME}/{TARGET_EXE_NAME} ")
     print("=======================================================\n")
     return True
 

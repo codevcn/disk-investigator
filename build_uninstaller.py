@@ -4,7 +4,7 @@ build_uninstaller.py - Builds the Standalone Uninstaller Executable
 (disk-investigator-uninstall.exe) for Disk Investigator.
 
 Embeds:
-1. skills/disk-cleanup/SKILL.md (for conservative hash comparison if manifest missing)
+1. skills/disk-investigator/SKILL.md (for conservative hash comparison if manifest missing)
 2. build_info.json (authoritative build version metadata)
 
 Outputs:
@@ -23,13 +23,16 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Dict, List
+
+from build_provenance_helper import record_exe_build_provenance, sha256_file
 
 ROOT_DIR = Path(__file__).resolve().parent
 ENTRY_POINT = ROOT_DIR / "uninstaller.py"
 TARGET_EXE_NAME = "disk-investigator-uninstall.exe"
 TARGET_EXE_PATH = ROOT_DIR / TARGET_EXE_NAME
 
-SKILL_PAYLOAD = ROOT_DIR / "skills" / "disk-cleanup" / "SKILL.md"
+SKILL_PAYLOAD = ROOT_DIR / "skills" / "disk-investigator" / "SKILL.md"
 BUILD_INFO_PAYLOAD = ROOT_DIR / "build_info.json"
 ICON_PAYLOAD = ROOT_DIR / "assets" / "app_icon.ico"
 
@@ -104,14 +107,26 @@ def build_uninstaller() -> bool:
     BUILD_WORK_DIR.mkdir(parents=True, exist_ok=True)
     BUILD_DIST_DIR.mkdir(parents=True, exist_ok=True)
 
+    try:
+        import PyInstaller  # type: ignore
+        pyinstaller_version = getattr(PyInstaller, "__version__", "unknown")
+    except Exception:
+        pyinstaller_version = "unknown"
+
     version = get_current_version()
     build_info_data = {
         "version": version,
         "release_tag": f"v{version}",
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
-    with open(BUILD_INFO_PAYLOAD, "w", encoding="utf-8") as f:
+    with open(BUILD_INFO_PAYLOAD, "w", encoding="utf-8", newline="") as f:
         json.dump(build_info_data, f, indent=2)
+    uninst_build_info_record = {
+        "path": "build_info.json",
+        "size": BUILD_INFO_PAYLOAD.stat().st_size,
+        "sha256": sha256_file(BUILD_INFO_PAYLOAD),
+        "content": build_info_data,
+    }
 
     # Step 3: Run PyInstaller
     print(f"[3/5] Compiling single-file Uninstaller EXE (v{version})...")
@@ -203,6 +218,41 @@ def build_uninstaller() -> bool:
         return False
 
     clean_temporary_dirs()
+
+    uninst_sources: List[Path] = [
+        ENTRY_POINT,
+        Path(__file__),
+        ROOT_DIR / "build_provenance_helper.py",
+        ROOT_DIR / "disk_investigator" / "__init__.py",
+        SKILL_PAYLOAD,
+        ICON_PAYLOAD,
+    ]
+    lifecycle_dir = ROOT_DIR / "disk_investigator" / "lifecycle"
+    for fp in sorted(lifecycle_dir.rglob("*.py")):
+        if fp.is_file():
+            uninst_sources.append(fp)
+
+    expected_uninst_embedded: Dict[str, str] = {
+        "build_info.json": uninst_build_info_record["sha256"],
+    }
+    if SKILL_PAYLOAD.exists():
+        expected_uninst_embedded["SKILL.md"] = sha256_file(SKILL_PAYLOAD)
+
+    record_exe_build_provenance(
+        repo_root=ROOT_DIR,
+        target="uninstaller",
+        version=version,
+        exe_path=TARGET_EXE_PATH,
+        build_cmd=cmd,
+        work_dir=BUILD_WORK_DIR,
+        dist_dir=BUILD_DIST_DIR,
+        pyinstaller_version=pyinstaller_version,
+        source_input_paths=uninst_sources,
+        expected_embedded_hashes=expected_uninst_embedded,
+        build_info_record=uninst_build_info_record,
+        exit_code=0,
+    )
+    print("[+] Updated per-EXE provenance: build_provenance.json (target=uninstaller)")
 
     file_size = TARGET_EXE_PATH.stat().st_size
     duration_sec = time.time() - start_time

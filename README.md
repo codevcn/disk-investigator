@@ -5,7 +5,7 @@
 # General-Purpose Windows AI Storage Investigator (Windows 11)
 
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
-[![Version](https://img.shields.io/badge/version-2.6.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.0.0-blue.svg)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Windows%2011-0078D6.svg)](https://www.microsoft.com/windows/)
 [![Architecture](https://img.shields.io/badge/safety-DPAPI%20%7C%20IFileOperation%20%7C%20NativeGUI-success.svg)](#safety-invariants--threat-model)
 [![Standalone](https://img.shields.io/badge/executable-single--file%20exe-orange.svg)](#standalone-executable-packaging)
@@ -14,11 +14,11 @@
 
 An autonomous filesystem investigation and safe storage cleanup harness designed specifically for **Windows 11** AI coding agents (**Google Antigravity**, **OpenAI Codex CLI**, **Claude Code**) and power users.
 
-> **⚠️ Pre-release — Restricted Preview (`v2.6.0`)**: This public preview is limited to **read-only storage investigation, classification, cryptographically signed cleanup planning, and authorization/dry-run validation**. No destructive cleanup action (Recycle Bin or `docker`/`npm`/`pip` purge) is enabled in public preview binaries pending isolated Windows 11 VM verification (`PV01–PV05`).
+> **⚠️ Pre-release — Restricted Preview (`v3.0.0`)**: This public preview is limited to **read-only storage investigation, classification, cryptographically signed cleanup planning, and authorization/dry-run validation**. No destructive cleanup action (Recycle Bin or `docker`/`npm`/`pip` purge) is enabled in public preview binaries pending isolated Windows 11 VM verification (`PV01–PV05`). Not distributed via stable automatic updates (`Latest` stable remains `v2.5.1`).
 
-Transformed into a **General-Purpose Windows AI Storage Investigator (`v2.6.0` Trust & Safety Foundation)**, covering 8 major software domains and 13 additional declarative ecosystems (**Firefox**, **Brave**, **CocCoc**, **JetBrains**, plus strictly `INVESTIGATION_ONLY` diagnostics for **Gradle**, **Maven**, **NuGet**, **Go**, **Android SDK**, **Android AVD**, **Claude Code**, **Codex**, and **Antigravity**).
+Transformed into **Disk Investigator (`v3.0.0` — Unified Identity & Restricted Preview)**, covering 8 major software domains and 13 additional declarative ecosystems (**Firefox**, **Brave**, **CocCoc**, **JetBrains**, plus strictly `INVESTIGATION_ONLY` diagnostics for **Gradle**, **Maven**, **NuGet**, **Go**, **Android SDK**, **Android AVD**, **Claude Code**, **Codex**, and **Antigravity**).
 
-Instead of a traditional "black-box" disk cleaner that blindly wipes files without context, **Disk Investigator** enforces a human-in-the-loop, auditable storage optimization pipeline:
+Instead of a traditional black-box cleaner that blindly wipes files without context, **Disk Investigator** enforces a human-in-the-loop, auditable storage optimization pipeline:
 
 $$\text{Capabilities} \longrightarrow \text{Investigation} \longrightarrow \text{CleanupPlan v3} \longrightarrow \text{Dry Run} \longrightarrow \text{Native GUI Approval} \longrightarrow \text{COM Verification}$$
 
@@ -74,14 +74,14 @@ $$\text{Capabilities} \longrightarrow \text{Investigation} \longrightarrow \text
                                      |
                                      v
                       +-----------------------------+
-                      |   /disk-cleanup Skill       |
+                      |   /disk-investigator Skill  |
                       |   (Reasoning + Orchestration)
                       +--------------+--------------+
                                      |
                                      v
                       +-----------------------------+
-                      |  disk_investigator Harness   |
-                      |  (CLI / Standalone EXE)     |
+                      |  Disk Investigator Harness  |
+                      |  (disk-investigator.exe)    |
                       +--------------+--------------+
                                      |
          +---------------------------+---------------------------+
@@ -107,7 +107,7 @@ $$\text{Capabilities} \longrightarrow \text{Investigation} \longrightarrow \text
 
 ## Safety Invariants & Threat Model
 
-Disk Investigator (`v2.6.0`) enforces strict, fail-closed security invariants at both the investigation and execution layers:
+Disk Investigator (`v3.0.0`) enforces strict, fail-closed security invariants at both the investigation and execution layers:
 
 ### 1. Read-Only by Default
 All investigation commands (`doctor`, `discover-capabilities`, `investigate`, `overview`, `scan`, `drilldown`, `detect-*`, `cleanup-plan`) are **strictly read-only**. They examine disk usage, inspect metadata, and generate structured reports without altering a single byte on disk.
@@ -130,10 +130,10 @@ The system strictly hard-blocks cleanup targeting:
 - Browser profiles (`History`, `Login Data`, `Cookies`, `Bookmarks`, `places.sqlite`, `logins.json`, `key4.db`, `Extensions`) and JetBrains settings/`plugins`/`LocalHistory`.
 - Strictly `INVESTIGATION_ONLY` ecosystems (`gradle`, `maven`, `nuget`, `go`, `android_sdk`, `android_avd`, `claude_code`, `codex`, `antigravity`).
 
-> **⚠️ Pre-release — Restricted Preview (`v2.6.0`)**: This preview release introduces the Trust & Safety Foundation (`DPAPI`, NTFS identity, Schema v3 plans, Native GUI Approval, Declarative Rule Engine, and Portable Skill adapters). **Destructive recycle execution is temporarily disabled in public pre-release binaries (`RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION`)** and global `docker`/`npm`/`pip` CLI purges remain `REVIEW_ONLY` until isolated post-release Windows 11 VM verification (`PV01–PV05`) is completed. Not distributed via stable automatic updates.
+> **⚠️ Pre-release — Restricted Preview (`v3.0.0`)**: This preview release preserves the Trust & Safety Foundation (`DPAPI`, NTFS identity, Schema v3 plans, Native GUI Approval, Declarative Rule Engine, and Portable Skill adapters) under unified `Disk Investigator` branding and transactional `v2.x -> v3.0.0` migration. **Destructive recycle execution is temporarily disabled in public pre-release binaries (`RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION`)** and global `docker`/`npm`/`pip` CLI purges remain `REVIEW_ONLY` until isolated post-release Windows 11 VM verification (`PV01–PV05`) is completed. Not distributed via stable automatic updates.
 
 ### 7. Native GUI Gate, COM `IFileOperation` & Restricted Preview
-No raw permanent deletion (`rmdir /s /q` or `Remove-Item -Force`) is ever performed, and `execute-plan --apply` requires manual confirmation in the native Tkinter approval GUI (`Cancel` default focus; no `--yes`/`--force` or stdin bypass). The Windows COM `IFileOperation` backend (`FOF_ALLOWUNDO` + `TSF_DELETE_RECYCLE_IF_POSSIBLE` + BitBucket pre-flight eligibility check) is verified on disposable NTFS test fixtures, while public `v2.6.0` preview binaries refuse destructive recycle execution with reason code `RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION` until isolated VM verification completes. Global `docker`, `npm`, and `pip` cache purges are downgraded to `REVIEW_ONLY`.
+No raw permanent deletion (`rmdir /s /q` or `Remove-Item -Force`) is ever performed, and `execute-plan --apply` requires manual confirmation in the native Tkinter approval GUI (`Cancel` default focus; no `--yes`/`--force` or stdin bypass). The Windows COM `IFileOperation` backend (`FOF_ALLOWUNDO` + `TSF_DELETE_RECYCLE_IF_POSSIBLE` + BitBucket pre-flight eligibility check) is verified on disposable NTFS test fixtures, while public `v3.0.0` preview binaries refuse destructive recycle execution with reason code `RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION` until isolated VM verification completes. Global `docker`, `npm`, and `pip` cache purges are downgraded to `REVIEW_ONLY`.
 
 ---
 
@@ -145,8 +145,8 @@ Disk Investigator provides four tailored distribution assets:
 | :--- | :--- | :--- | :--- |
 | **1-Click All-in-One Installer (Canonical)** | `disk-investigator-setup.exe` | **End-users & AI Agents** | **Zero dependencies, single file**. Installs binary to `%LOCALAPPDATA%\DiskInvestigator\bin`, configures User `PATH` safely via Registry (`winreg`), installs Antigravity Skill (`SKILL.md`), and provides `uninstall.cmd`. |
 | **Standalone 1-Click Uninstaller** | `disk-investigator-uninstall.exe` | **End-users & System Admins** | **Zero dependencies, single file**. 1-Click clean uninstallation of Disk Investigator. Restores User PATH, removes binary and unmodified skill, preserves customized files and user backups. Supports `--purge-data` and `--silent`. |
-| **Standalone Portable CLI** | `.\disk_investigator.exe <command>` | **Advanced CLI Users** | Portable single binary. Zero runtime dependencies. Perfect for portable USB drives or air-gapped systems. |
-| **Python Developer Package** | `python -m disk_investigator <command>` | **Developers & CI/CD** | Full source code with 140+ automated unit and destructive tests. |
+| **Standalone Portable CLI** | `.\disk-investigator.exe <command>` | **Advanced CLI Users** | Portable single binary. Zero runtime dependencies. Perfect for portable USB drives or air-gapped systems. |
+| **Python Developer Package** | `python -m disk_investigator <command>` | **Developers & CI/CD** | Full source code with automated unit, migration, and E2E tests. |
 
 ---
 
@@ -155,7 +155,7 @@ Disk Investigator provides four tailored distribution assets:
 For end-users who just want to download a single file and immediately have full capabilities:
 
 ### Installation
-1. Download **`disk-investigator-setup.exe`** from [GitHub Releases](https://github.com/codevcn/disk-cleaner/releases/latest).
+1. Download **`disk-investigator-setup.exe`** from [GitHub Releases](https://github.com/codevcn/disk-investigator/releases).
 2. Double-click to open the native Windows GUI setup window (progress bar, step-by-step status, safe rollback summary, no black console window), or run from CMD/PowerShell:
    ```cmd
    disk-investigator-setup.exe
@@ -163,25 +163,26 @@ For end-users who just want to download a single file and immediately have full 
    *(Or run silently in background: `disk-investigator-setup.exe --silent`)*
 
 ### What the Installer Does Automatically:
-- **Deploys Standalone Binary**: Installs `disk_investigator.exe` to `%LOCALAPPDATA%\DiskInvestigator\bin\`.
+- **Deploys Standalone Binary**: Installs `disk-investigator.exe` to `%LOCALAPPDATA%\DiskInvestigator\bin\`.
 - **Configures User PATH (Registry Safe)**: Safely appends the binary directory to `HKCU\Environment\Path` using Python `winreg` and broadcasts `WM_SETTINGCHANGE`. Never uses `setx`, completely avoiding Windows 1024-character truncation bugs.
-- **Deploys Antigravity AI Agent Skill**: Automatically copies `SKILL.md` to `%USERPROFILE%\.gemini\config\skills\disk-cleanup\SKILL.md`. If the user previously customized this skill, it automatically creates a safe backup (`SKILL.md.user-backup-<timestamp>`) before updating.
-- **Deploys Reference Documentation**: Places technical documentation at `%LOCALAPPDATA%\DiskInvestigator\README.md` and `%USERPROFILE%\.gemini\config\skills\disk-cleanup\references\README.md` for AI Agent in-depth context.
+- **Deploys Antigravity AI Agent Skill**: Automatically copies `SKILL.md` and portable assets to `%USERPROFILE%\.gemini\config\skills\disk-investigator\`. If the user previously customized this skill, it automatically creates a safe backup (`*.user-backup-<timestamp>`) before updating.
+- **Safe `v2.x -> v3.0.0` Legacy Migration**: Checks both `disk-investigator.exe` and `disk_investigator.exe` processes fail-closed before mutating files, and after verified installation cleans legacy `disk_investigator.exe` plus manifest-verified unmodified files from `disk-cleanup` while preserving any user customizations or backups.
+- **Deploys Reference Documentation**: Places technical documentation at `%LOCALAPPDATA%\DiskInvestigator\README.md` and `%USERPROFILE%\.gemini\config\skills\disk-investigator\references\README.md` for AI Agent in-depth context.
 - **Auditable Manifest**: Generates `%LOCALAPPDATA%\DiskInvestigator\install_manifest.json` with cryptographic SHA-256 hashes of all deployed files.
-- **Automated Smoke Test**: Runs `disk_investigator --version` and `doctor` to verify readiness.
+- **Automated Smoke Test**: Runs `disk-investigator --version` and `doctor` to verify readiness.
 
 ---
 
 ## Standalone Uninstaller (`disk-investigator-uninstall.exe`)
 
 To cleanly remove Disk Investigator from your system, choose any of these convenient methods:
-1. **Dedicated Uninstaller EXE**: Download and run **`disk-investigator-uninstall.exe`** directly from [GitHub Releases](https://github.com/codevcn/disk-cleaner/releases/latest).
+1. **Dedicated Uninstaller EXE**: Download and run **`disk-investigator-uninstall.exe`** directly from [GitHub Releases](https://github.com/codevcn/disk-investigator/releases).
 2. **Local Shortcut**: Run `%LOCALAPPDATA%\DiskInvestigator\uninstall.cmd`.
 3. **Installer CLI Flag**: Run `disk-investigator-setup.exe --uninstall`.
 
 ### Uninstaller Features & Safety Invariants:
 - **Registry Restoration**: Cleanly removes `%LOCALAPPDATA%\DiskInvestigator\bin` from User PATH and broadcasts `WM_SETTINGCHANGE`.
-- **Fail-Closed Process Protection**: Checks if `disk_investigator.exe` is running and aborts before any modifications. If process status is `UNKNOWN`, fails closed. Never terminates user processes.
+- **Fail-Closed Process Protection**: Checks if `disk-investigator.exe` or legacy `disk_investigator.exe` is running and aborts before any modifications. If either process status is `UNKNOWN`, fails closed. Never terminates user processes.
 - **Customization Preservation**: Checks cryptographic SHA-256 hash of `SKILL.md`. If customized by user or if backup files exist, they are 100% preserved.
 - **Conservative Purge Mode (`--purge-data`)**: Removes tool-owned directories (`cache`, `logs`, `plans`) but **never deletes unknown user files**.
 - **Deterministic Exit Codes**:
@@ -208,33 +209,33 @@ build.cmd
 `build.cmd` automatically:
 1. Detects Python 3.12+ (`D:\Python-3-12\python.exe` or system PATH).
 2. Verifies PyInstaller is installed.
-3. Compiles `disk_investigator.exe` via `build_exe.py`.
-4. Compiles the canonical 1-Click installer `disk-investigator-setup.exe` via `build_installer.py`.
-5. Compiles the standalone uninstaller `disk-investigator-uninstall.exe` via `build_uninstaller.py`.
-6. Enforces transactional builds and post-compilation quality gates.
+3. Compiles `--onedir` CLI runtime (`disk-investigator/disk-investigator.exe` + `_internal/`) via `build_exe.py`.
+4. Compiles the canonical single-file 1-Click installer `disk-investigator-setup.exe` via `build_installer.py` (embedding `disk-investigator-runtime.zip`).
+5. Compiles the standalone single-file uninstaller `disk-investigator-uninstall.exe` via `build_uninstaller.py`.
+6. Writes `SHA256SUMS.txt` and enforces post-compilation smoke & provenance gates.
 
 ### Packaging Scripts
-- **`build_exe.py`**: Compiles standalone CLI binary `disk_investigator.exe` and updates `build_history.json`.
-- **`build_installer.py`**: Packages `installer.py` embedding `disk_investigator.exe`, `SKILL.md`, and `README.md` into `disk-investigator-setup.exe`.
-- **`build_uninstaller.py`**: Packages `uninstaller.py` embedding `SKILL.md` into standalone `disk-investigator-uninstall.exe`.
+- **`build_exe.py`**: Compiles `--onedir` CLI runtime into `disk-investigator/` (`disk-investigator.exe` + `_internal/`) and updates `build_history.json` (eliminating repeated `--onefile` `_MEI*` extraction latency).
+- **`build_installer.py`**: Packages `installer.py` embedding `disk-investigator-runtime.zip`, `SKILL.md`, `skills/disk-investigator/*`, and `README.md` into single-file `disk-investigator-setup.exe`.
+- **`build_uninstaller.py`**: Packages `uninstaller.py` embedding `SKILL.md` into single-file `disk-investigator-uninstall.exe`.
 
-### Single-Executable Invariant & Build History (`build_history.json`)
+### Onedir CLI Runtime & Build History (`build_history.json`)
 
 To prevent repository clutter and confusion across builds, `build_exe.py` enforces three core rules:
 
-1. **Strict Single-Executable Invariant**:
-   In the root directory, there is **only ever exactly one** `.exe` file (`disk_investigator.exe`).
-2. **Pre-Build Removal of Previous Binaries**:
-   From the second build onwards, the script automatically removes the old `disk_investigator.exe` before compilation. If the file is currently locked by a running process, it aborts cleanly with a warning instructing the user to terminate the active instance.
+1. **Single Canonical Root Output (`disk-investigator/`)**:
+   In the repository root, compiled CLI artifacts reside cleanly in `disk-investigator/disk-investigator.exe` + `disk-investigator/_internal/` (any legacy root single-file `disk-investigator.exe` is cleaned automatically), alongside single-file `disk-investigator-setup.exe` and `disk-investigator-uninstall.exe`.
+2. **Pre-Build Lock Check & Atomic Runtime Swap**:
+   Before compiling, the script checks active locks across `disk-investigator.exe` and runtime DLLs/PYDs in `_internal/`. If locked by a running instance, it aborts cleanly; otherwise it verifies `--version` and `doctor` in staging before atomically swapping `disk-investigator/`.
 3. **Build History Management (`build_history.json`)**:
    Every successful build is recorded in `build_history.json` with comprehensive audit metadata:
    - `build_number`: Incremental integer (1, 2, 3...)
-   - `version`: Application semantic version (e.g. `2.0.3`)
+   - `version`: Application semantic version (e.g. `3.0.0`)
+   - `packaging_mode`: `onedir`
    - `timestamp`: ISO-8601 timestamp with local timezone offset
-   - `executable`: Output binary name (`disk_investigator.exe`)
-   - `file_size_bytes`: Exact binary size in bytes
-   - `file_size_formatted`: Human-readable size (e.g. `8.00 MB`)
-   - `sha256`: SHA-256 cryptographic checksum of the resulting binary
+   - `executable`: Output launcher path (`disk-investigator/disk-investigator.exe`)
+   - `file_size_bytes` & `bundle_size_bytes`: Launcher size and full `--onedir` runtime bundle byte size (`file_size_formatted` for launcher)
+   - `sha256` & `runtime_digest`: Launcher SHA-256 and deterministic inventory digest of the full `--onedir` folder
    - `build_duration_sec`: Compilation time in seconds
    - `python_version` & `pyinstaller_version`: Environment runtime info
    - `status`: Execution status (`SUCCESS`)
@@ -246,7 +247,7 @@ Example `build_history.json`:
     "build_number": 2,
     "version": "2.0.3",
     "timestamp": "2026-10-31T01:17:23.322364+07:00",
-    "executable": "disk_investigator.exe",
+    "executable": "disk-investigator.exe",
     "file_size_bytes": 8383666,
     "file_size_formatted": "8.00 MB",
     "sha256": "89d1c241981ee832c03a2f26fbb9d72601fdb05521e7e7ea1b1d22c7e51ffaa7",
@@ -264,15 +265,16 @@ Example `build_history.json`:
 
 ## Autonomous In-App Self-Update & Non-Blocking SWR Engine
 
-Disk Investigator features a high-performance, resilient update system linked to the official repository: **[`codevcn/disk-cleaner`](https://github.com/codevcn/disk-cleaner)**. It is specifically engineered to operate seamlessly with AI agents and unattended automation.
+Disk Investigator features a high-performance, resilient update system linked to the official repository: **[`codevcn/disk-investigator`](https://github.com/codevcn/disk-investigator)**. It is specifically engineered to operate seamlessly with AI agents and unattended automation.
 
 ### 1. Zero-Latency Non-Blocking Version Checking (SWR Engine)
-- **Zero Latency on Foreground Commands**: Every routine execution (`doctor`, `overview`, `scan`, `investigate`, `cleanup-plan`, etc.) reads local cache at `%LOCALAPPDATA%\DiskInvestigator\updates\update_check.json` (24-hour TTL) without issuing synchronous network calls (0ms overhead).
-- **Background Detached Worker**: If the cache is missing or older than 24 hours, the CLI automatically spawns a detached background child process (`disk_investigator _refresh-update-cache`). The foreground command proceeds instantly while the background process queries GitHub Releases and updates the cache atomically.
+- **Zero Latency on Foreground Commands**: Every routine execution (`doctor`, `overview`, `scan`, `investigate`, `cleanup-plan`, etc.) reads local cache at `%LOCALAPPDATA%\DiskInvestigator\updates\update_status.json` (24-hour TTL) without issuing synchronous network calls (0ms overhead).
+- **Background Detached Worker**: If the cache is missing or older than 24 hours, the CLI automatically spawns a detached background child process (`disk-investigator _refresh-update-cache`). The foreground command proceeds instantly while the background process queries GitHub Releases and updates the cache atomically.
 - **`stdout` Purity Guarantee**: If a newer version is detected, notice messages are printed **strictly to `stderr`**:
   ```text
-  [disk_investigator] Notice: A new version is available: v2.4.4 (current: v2.4.3).
-  [disk_investigator] Run 'disk_investigator update --yes' or visit https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.4
+  [disk-investigator] Notice: New version v3.0.1 available (current: v3.0.0).
+  [disk-investigator] Run `disk-investigator update --yes` to update.
+  [disk-investigator] Release: https://github.com/codevcn/disk-investigator/releases/tag/v3.0.1
   ```
   This preserves 100% JSON structure purity on `stdout`, completely preventing JSON parse crashes in AI agents.
 - **Offline-First & Kill-Switch**: If there is no internet connection or GitHub is unreachable, the check silently continues without failing or displaying error messages. To completely disable version checks (e.g. in air-gapped or CI environments), set:
@@ -280,24 +282,24 @@ Disk Investigator features a high-performance, resilient update system linked to
   set DISK_INVESTIGATOR_NO_UPDATE_CHECK=1
   ```
 
-### 2. Autonomous In-App Self-Update (`disk_investigator update --yes`)
+### 2. Autonomous In-App Self-Update (`disk-investigator update --yes`)
 When an update is detected, AI agents or users can perform a complete, transactional binary upgrade with a single command without needing Python, Git, or a web browser:
 
 ```bash
 # Autonomously upgrade to the latest official release (unattended)
-disk_investigator update --yes
+disk-investigator update --yes
 
 # Check status and audit trail of previous updates
-disk_investigator update --status
+disk-investigator update --status
 ```
 
 **Self-Update Lifecycle & Safety Architecture:**
-1. **Official Release Resolution**: Queries GitHub Releases API for the latest immutable tag and asset manifest.
-2. **Cryptographic Verification (SHA-256)**: Downloads candidate binary (`disk_investigator.exe` or `disk-investigator-setup.exe`) and `SHA256SUMS.txt` into an isolated staging directory (`%LOCALAPPDATA%\DiskInvestigator\updates\staged\`). Verifies the SHA-256 cryptographic hash before any execution.
-3. **Single-Owner PID Concurrency Guard**: Enforces an exclusive file lock (`update.lock`) with cross-process PID inheritance (parent bootloader & child worker) to eliminate update races.
-4. **Atomic Handoff & Rollback Defense**: The running binary stages replacement via transactional file swap with automatic `.bak` backup creation. If binary substitution encounters any error, an immediate rollback restores the previous working version.
-5. **Environment & Skill Sync**: Updates the User Registry `PATH` (if needed) and synchronizes the Google Antigravity Skill (`%USERPROFILE%\.gemini\config\skills\disk-cleanup\SKILL.md`).
-6. **Audit Receipt**: Writes full transaction metadata to `%LOCALAPPDATA%\DiskInvestigator\updates\receipt.json`.
+1. **Official Release Resolution**: Queries GitHub Releases API for the latest stable immutable tag and asset manifest (automatically ignoring `prerelease` and `draft` builds).
+2. **Cryptographic Verification (SHA-256)**: Downloads `disk-investigator-setup.exe` and `SHA256SUMS.txt` into an isolated staging directory. Verifies the SHA-256 cryptographic hash and setup `--version` before execution.
+3. **Single-Owner PID Concurrency Guard**: Enforces an exclusive file lock (`update.lock`) with cross-process transaction ID and PID ownership verification.
+4. **Atomic Handoff & Rollback Defense**: The running binary hands off with `--wait-for-pid` to the setup executable, which performs transactional replacement with automatic `.rollback` recovery on failure.
+5. **Environment & Skill Sync**: Updates the User Registry `PATH` (if needed) and synchronizes the Google Antigravity Skill (`%USERPROFILE%\.gemini\config\skills\disk-investigator\SKILL.md`).
+6. **Audit Receipt**: Writes full transaction metadata to `%LOCALAPPDATA%\DiskInvestigator\updates\last_update_result.json`.
 
 ---
 
@@ -310,7 +312,7 @@ All CLI commands output structured JSON to standard output (`stdout`), making th
 Inspects system environment, storage drives, elevation status, and external tool backends (`dust`, `docker`, `czkawka`).
 
 ```bash
-disk_investigator.exe doctor
+disk-investigator.exe doctor
 # or
 python -m disk_investigator doctor
 ```
@@ -362,13 +364,13 @@ Provides instantaneous drive utilization breakdown and enumerates root-level sto
 
 ```bash
 # Overview for all mounted drives
-disk_investigator.exe overview
+disk-investigator.exe overview
 
 # Overview for a specific drive
-disk_investigator.exe overview D:
+disk-investigator.exe overview D:
 
 # Force native Python scanner
-disk_investigator.exe overview D: --backend native
+disk-investigator.exe overview D: --backend native
 ```
 
 ---
@@ -378,7 +380,7 @@ disk_investigator.exe overview D: --backend native
 Recursively analyzes directory sizes down to a specified depth. Uses the high-speed Rust `dust` backend if present, falling back gracefully to the safe Windows native backend.
 
 ```bash
-disk_investigator.exe scan "C:\Users\<USER>" --depth 2 --only-dir --max-entries 25
+disk-investigator.exe scan "C:\Users\<USER>" --depth 2 --only-dir --max-entries 25
 ```
 
 | Option | Shorthand | Default | Description |
@@ -395,7 +397,7 @@ disk_investigator.exe scan "C:\Users\<USER>" --depth 2 --only-dir --max-entries 
 Performs a targeted, deep dive into a specific storage hotspot. Every drilldown operation generates a unique, queryable `snapshot_id` saved under `.investigation_cache/` for audit lineage.
 
 ```bash
-disk_investigator.exe drilldown "C:\Users\<USER>\AppData\Local" --depth 2 --max-entries 20
+disk-investigator.exe drilldown "C:\Users\<USER>\AppData\Local" --depth 2 --max-entries 20
 ```
 
 ---
@@ -411,10 +413,10 @@ Scans paths for developer dependencies, build outputs, package caches, and virtu
 
 ```bash
 # Scan local repository or directory
-disk_investigator.exe detect-dev "D:\Projects\my-project"
+disk-investigator.exe detect-dev "D:\Projects\my-project"
 
 # Include global user caches (AppData, npm, pip)
-disk_investigator.exe detect-dev . --include-global
+disk-investigator.exe detect-dev . --include-global
 ```
 
 ---
@@ -427,7 +429,7 @@ Inspects Docker storage footprint on Windows. Identifies:
 - **Safety**: Strictly marks `ext4.vhdx` as `BLOCKED` to prevent accidental corruption of WSL2 distributions; `docker builder prune` remains `REVIEW_ONLY` (`DOCKER_PRUNE_SCOPE_UNVERIFIED`) in cleanup execution.
 
 ```bash
-disk_investigator.exe detect-docker
+disk-investigator.exe detect-docker
 ```
 
 ---
@@ -437,7 +439,7 @@ disk_investigator.exe detect-docker
 Locates individual files exceeding a size threshold (default: 100 MB). Returns an itemized list sorted by size alongside extension-based category breakdowns (Archives, Media, Virtual Disks, Binaries, Documents).
 
 ```bash
-disk_investigator.exe detect-large "C:\Users\<USER>\Downloads" --min-size-mb 100 --max-entries 50
+disk-investigator.exe detect-large "C:\Users\<USER>\Downloads" --min-size-mb 100 --max-entries 50
 ```
 
 ---
@@ -448,10 +450,10 @@ Generates a structured, auditable `CleanupPlan` without deleting any data. Evalu
 
 ```bash
 # Generate plan for developer artifacts in a folder
-disk_investigator.exe cleanup-plan "D:\Projects\old-projects"
+disk-investigator.exe cleanup-plan "D:\Projects\old-projects"
 
 # Generate plan including global caches
-disk_investigator.exe cleanup-plan . --include-global
+disk-investigator.exe cleanup-plan . --include-global
 ```
 
 **Plan Output Sample:**
@@ -491,7 +493,7 @@ Executes specific approved items from an existing `CleanupPlan`.
 
 - **Dry-Run by Default**: Without `--apply`, previews actions and runs pre-flight TOCTOU / policy verification without moving any files (`"status": "dry_run"`, exit code `0`). Mixed-validity dry-run selections return `"partial"` (`3`), and malformed, missing, expired, or tampered `execute-plan` errors return `"failed"` (`1`).
 - **Explicit Item Selection Required**: Must pass `--items <id1,id2,...>` to select exact IDs.
-- **Public Pre-release Gate**: Public `v2.6.0` preview binaries still validate, preview, and invoke the Native Tkinter Approval GUI on `--apply`, then refuse destructive recycle execution cleanly with `RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION` (`"status": "failed"`, exit code `1`) with zero files modified.
+- **Public Pre-release Gate**: Public `v3.0.0` preview binaries still validate, preview, and invoke the Native Tkinter Approval GUI on `--apply`, then refuse destructive recycle execution cleanly with `RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION` (`"status": "failed"`, exit code `1`) with zero files modified.
 - **Deterministic Exit Codes & Structured JSON Contract**:
   Every outcome and `execute-plan` error emits valid, parseable JSON on `stdout` (`{"status": ..., "execution": ...}` or `{"status": "failed", "error": ...}`). **Non-zero exit codes still emit valid JSON** and must be parsed by AI agents (`exit code 2` overlaps `argparse` CLI syntax errors on `stderr` — distinguish human cancellation via JSON `"status": "cancelled"`):
   - `0` -> `"dry_run"` (`DRY_RUN`) or `"success"` (`SUCCESS`)
@@ -503,10 +505,10 @@ Executes specific approved items from an existing `CleanupPlan`.
 
 ```bash
 # 1. Preview execution in Dry-Run mode
-disk_investigator.exe execute-plan plan_9f81a7b4 --items 1,2
+disk-investigator.exe execute-plan plan_9f81a7b4 --items 1,2
 
 # 2. Apply execution ONLY after explicit human GUI confirmation
-disk_investigator.exe execute-plan plan_9f81a7b4 --items 1,2 --apply
+disk-investigator.exe execute-plan plan_9f81a7b4 --items 1,2 --apply
 ```
 
 ---
@@ -517,13 +519,13 @@ Queries GitHub Releases (or inspects the local 24-hour cache) to report version 
 
 ```bash
 # Check update status using local 24-hour cache
-disk_investigator.exe check-update
+disk-investigator.exe check-update
 
 # Force query bypassing the 24-hour cache
-disk_investigator.exe check-update --force
+disk-investigator.exe check-update --force
 
 # JSON envelope output for AI Agent integration
-disk_investigator.exe check-update --force --json
+disk-investigator.exe check-update --force --json
 ```
 
 **JSON Output Structure:**
@@ -531,11 +533,11 @@ disk_investigator.exe check-update --force --json
 {
   "status": "success",
   "update_info": {
-    "current_version": "2.4.4",
-    "latest_version": "2.4.4",
+    "current_version": "3.0.0",
+    "latest_version": "3.0.0",
     "update_available": false,
-    "release_url": "https://github.com/codevcn/disk-cleaner/releases/tag/v2.4.4",
-    "published_at": "2026-11-05T04:00:00Z",
+    "release_url": "https://github.com/codevcn/disk-investigator/releases/tag/v3.0.0",
+    "published_at": "2026-12-07T00:00:00Z",
     "cached": true
   }
 }
@@ -549,17 +551,17 @@ Autonomously downloads, cryptographically verifies, and installs the latest offi
 
 - **Non-Interactive Upgrade**: Pass `--yes` (or `-y`) to skip interactive confirmation prompts (ideal for automated AI agents).
 - **Audit Receipt**: Pass `--status` to inspect the last update receipt without making changes.
-- **Fail-Closed Safety**: Enforces PID-aware file locking, SHA-256 integrity verification, and atomic swap with automatic `.bak` rollback on error.
+- **Fail-Closed Safety**: Enforces PID-aware file locking, SHA-256 integrity verification, and atomic swap with automatic `.rollback` recovery on error.
 
 ```bash
 # Check status of previous update
-disk_investigator.exe update --status
+disk-investigator.exe update --status
 
 # Autonomously upgrade to the latest official release
-disk_investigator.exe update --yes
+disk-investigator.exe update --yes
 
 # Agent JSON envelope
-disk_investigator.exe update --yes --json
+disk-investigator.exe update --yes --json
 ```
 
 **JSON Output Structure:**
@@ -568,12 +570,11 @@ disk_investigator.exe update --yes --json
   "status": "success",
   "update": {
     "state": "handoff_started",
-    "previous_version": "2.4.3",
-    "target_version": "2.4.4",
-    "asset_name": "disk_investigator.exe",
-    "staged_path": "C:\\Users\\<USER>\\AppData\\Local\\DiskInvestigator\\updates\\staged\\disk_investigator.exe",
-    "target_path": "C:\\Users\\<USER>\\AppData\\Local\\DiskInvestigator\\bin\\disk_investigator.exe",
-    "message": "Update staged successfully. Handoff installer started."
+    "from_version": "2.6.0",
+    "target_version": "3.0.0",
+    "asset_name": "disk-investigator-setup.exe",
+    "target_path": "C:\\Users\\<USER>\\AppData\\Local\\DiskInvestigator\\bin\\disk-investigator.exe",
+    "message": "Update to v3.0.0 staged successfully. Installer process launched."
   }
 }
 ```
@@ -582,10 +583,10 @@ disk_investigator.exe update --yes --json
 
 ## AI Agent Integration (Multi-Agent Portable Skill)
 
-Disk Investigator ships portable **`/disk-cleanup`** skill assets under `skills/disk-cleanup/`:
+Disk Investigator ships portable **`/disk-investigator`** skill assets under `skills/disk-investigator/`:
 
-- **Google Antigravity (Automated Installer Deployment)**: Deployed and SHA-256 tracked by `disk-investigator-setup.exe` to `%USERPROFILE%\.gemini\config\skills\disk-cleanup\SKILL.md` (with user-modification backup/preservation).
-- **OpenAI Codex CLI & Claude Code (Portable Manual Adapters)**: Packaged under `skills/disk-cleanup/agents/openai.yaml` (`allow_implicit_invocation: false`) and `skills/disk-cleanup/adapters/claude-code/SKILL.md` (`disable-model-invocation: true`) for documented manual installation. See [Agent Compatibility](docs/compatibility/agent-support.md) for deployment scope (native Codex/Claude runtime integration is outside host test coverage).
+- **Google Antigravity (Automated Installer Deployment)**: Always deployed and SHA-256 tracked by `disk-investigator-setup.exe` to `%USERPROFILE%\.gemini\config\skills\disk-investigator\SKILL.md` (with user-modification backup/preservation and ownership-verified cleanup of legacy `disk-cleanup` files).
+- **OpenAI Codex CLI & Claude Code (Conditional Multi-Agent Auto-Sync)**: When `%USERPROFILE%\.codex` or `%USERPROFILE%\.claude` exists, `disk-investigator-setup.exe` (and `update_from_github.py --sync-skill`) automatically syncs `%USERPROFILE%\.codex\skills\disk-investigator\` (`SKILL.md`, `agents/openai.yaml`, `references/*`) and standalone `%USERPROFILE%\.claude\skills\disk-investigator\` (`SKILL.md` with `disable-model-invocation: true` + `references/*`), with full `secondary_skills` SHA-256 tracking, rollback, backup preservation, and verified uninstall. Live Codex/Claude CLI runtime execution remains pending manual verification; see [Agent Compatibility](docs/compatibility/agent-support.md).
 
 ### Agent Workflow:
 ```
@@ -620,32 +621,32 @@ python -m unittest discover -s disk_investigator/tests -v
 - **`TestActionFramework` & `TestV26SecurityHardening`**: Unified `ActionResult` accounting, tri-state process guards, Schema v3 strict parsing, DPAPI HMAC keys, COM `IFileOperation` recycle/restore, NTFS File ID replacement, hardlink/ADS/reparse refusals, native Tkinter approval GUI (`WM_CLOSE` + headless denial), and cross-process concurrency locking.
 - **`TestBackends` / `TestClassifiers` / `TestDetectors` / `TestPathPolicy` / `TestServices` / `TestUpdateEngine` / `TestInstaller` / `TestUninstallEngine` / `TestPackagedSelfUpdateE2E`**.
 
-See [Verification Report](docs/reports/v2.6.0-verification-report.md) and [SECURITY.md](SECURITY.md) for current verification scope and open VM requirements.
+See [Verification Report](docs/reports/v3.0.0-verification-report.md) and [SECURITY.md](SECURITY.md) for current verification scope and open VM requirements.
 
 ---
 
 ## Project Structure
 
 ```
-disk-cleaner/
-├── disk_investigator.exe          # Standalone CLI binary
-├── disk-investigator-setup.exe    # 1-Click Installer EXE
-├── disk-investigator-uninstall.exe# Standalone Uninstaller EXE
+disk-investigator/
+├── disk-investigator.exe           # Standalone CLI binary
+├── disk-investigator-setup.exe     # 1-Click Installer EXE
+├── disk-investigator-uninstall.exe # Standalone Uninstaller EXE
 ├── build_exe.py / build_installer.py / build_uninstaller.py
 ├── build_info.json & build_history.json
 ├── README.md / CHANGELOG.md / SECURITY.md / ARCHITECTURE.md / PROJECT_STATE.md
-├── docs/                          # Threat model, approval protocol, filesystem safety, reports
-├── disk_investigator/             # Core Python package (v2.6.0)
-│   ├── __init__.py                # Canonical __version__ = "2.6.0"
+├── docs/                           # Threat model, approval protocol, filesystem safety, reports
+├── disk_investigator/              # Core Python package (v3.0.0)
+│   ├── __init__.py                 # Canonical __version__ = "3.0.0"
 │   ├── policy_constants.py        # Central D07 & protected-name constants
 │   ├── platform/windows/          # DPAPI, NTFS FileIdInfo, filesystem guards, COM Recycle Bin
 │   ├── detectors/rule_engine/     # Stdlib JSON declarative rule validator/matcher/loader
 │   ├── rules/                     # Bundled 13 ecosystem JSON rules (Schema v1.0)
 │   ├── cleanup/                   # Schema v3 planner, Tkinter approval GUI, concurrency lock, executor
-│   ├── lifecycle/                 # Installer/uninstaller core & Tkinter GUI
+│   ├── lifecycle/                 # Installer/uninstaller core, legacy migration & Tkinter GUI
 │   ├── updates/                   # SWR update checker & verified handoff
 │   └── tests/                     # Full unittest & packaged E2E suite
-└── skills/disk-cleanup/           # Portable multi-agent skill (Antigravity, Codex, Claude Code)
+└── skills/disk-investigator/       # Portable multi-agent skill (Antigravity, Codex, Claude Code)
 ```
 
 ---

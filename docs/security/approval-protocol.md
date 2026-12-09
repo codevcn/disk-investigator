@@ -1,4 +1,4 @@
-# Human Approval Protocol (v2.6.0)
+# Human Approval Protocol (v3.0.0)
 
 ## Execution Flow (`execute-plan --apply`)
 
@@ -14,4 +14,4 @@
    - Replaying, modifying selected items, or using a grant across plans fails verification inside `ExecutionContext`.
 6. **CLI Exit-Code & Preview Enforcement Contract**:
    - `execute-plan` emits structured JSON across all exit codes (`0` = `dry_run`/`success`, `1` = `failed`, `2` = `cancelled`, `3` = `partial`, `4` = `uncertain`, `5` = `skipped`).
-   - In `v2.6.0 Pre-release (Restricted Preview)`, approving a recycle target reaches execution cleanly and refuses destructive COM execution with `RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION` (`FAILED`, exit `1`) without bypassing native GUI approval or failing into permanent deletion.
+   - In `v3.0.0 Pre-release (Restricted Preview)`, approving a recycle target reaches execution cleanly and refuses destructive COM execution with `RECYCLE_BACKEND_PENDING_NATIVE_VERIFICATION` (`FAILED`, exit `1`) without bypassing native GUI approval or failing into permanent deletion.

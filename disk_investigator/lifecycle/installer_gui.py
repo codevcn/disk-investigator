@@ -492,7 +492,7 @@ class InstallerWindow:
                 details.append(f"• Đã sao lưu Skill tùy chỉnh: {info['skill_backup']}")
             if info.get("install_dir"):
                 details.append(f"• Gỡ cài đặt: {Path(info['install_dir']) / 'uninstall.cmd'}")
-            details.append("• Mở PowerShell / CMD mới và chạy: disk_investigator --help")
+            details.append("• Mở PowerShell / CMD mới và chạy: disk-investigator --help")
             self.summary_detail_var.set("\n".join(details))
         else:
             self._set_summary_colors(

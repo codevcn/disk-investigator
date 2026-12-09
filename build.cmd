@@ -59,18 +59,18 @@ if %ERRORLEVEL% neq 0 (
 echo.
 
 :: 3. Execute build_exe.py with all passed arguments
-echo [*] [1/3] Compiling disk_investigator.exe...
+echo [*] [1/3] Compiling disk-investigator onedir CLI...
 %PYTHON_BIN% "%~dp0build_exe.py" %*
 set "BUILD_EXIT_CODE=%ERRORLEVEL%"
 
 if %BUILD_EXIT_CODE% neq 0 (
     echo.
-    echo [ERROR] Packaging failed for disk_investigator.exe with exit code %BUILD_EXIT_CODE%.
+    echo [ERROR] Packaging failed for disk-investigator onedir CLI with exit code %BUILD_EXIT_CODE%.
     exit /b %BUILD_EXIT_CODE%
 )
 
 echo.
-echo [*] [2/3] Packaging disk-investigator-setup.exe...
+echo [*] [2/3] Packaging disk-investigator-setup.exe onefile...
 %PYTHON_BIN% "%~dp0build_installer.py"
 set "SETUP_EXIT_CODE=%ERRORLEVEL%"
 
@@ -81,7 +81,7 @@ if %SETUP_EXIT_CODE% neq 0 (
 )
 
 echo.
-echo [*] [3/3] Packaging disk-investigator-uninstall.exe...
+echo [*] [3/3] Packaging disk-investigator-uninstall.exe onefile...
 %PYTHON_BIN% "%~dp0build_uninstaller.py"
 set "UNINST_EXIT_CODE=%ERRORLEVEL%"
 
@@ -91,9 +91,16 @@ if %UNINST_EXIT_CODE% neq 0 (
     exit /b %UNINST_EXIT_CODE%
 )
 
+%PYTHON_BIN% -c "from pathlib import Path; from build_provenance_helper import write_release_sha256sums; write_release_sha256sums(Path('.').resolve(), ['disk-investigator-setup.exe', 'disk-investigator-uninstall.exe'])"
+if %ERRORLEVEL% neq 0 (
+    echo [ERROR] Failed updating SHA256SUMS.txt.
+    exit /b 1
+)
+
 echo.
-echo [SUCCESS] Standalone CLI, 1-Click Setup EXE, and Uninstaller EXE are ready in project root:
-echo   - disk_investigator.exe
+echo [SUCCESS] Onedir CLI, 1-Click Setup EXE, and Uninstaller EXE are ready in project root:
+echo   - disk-investigator\disk-investigator.exe and _internal\
 echo   - disk-investigator-setup.exe
 echo   - disk-investigator-uninstall.exe
+echo   - SHA256SUMS.txt
 exit /b 0
