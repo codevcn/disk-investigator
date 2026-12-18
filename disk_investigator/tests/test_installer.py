@@ -714,6 +714,89 @@ class TestInstaller(unittest.TestCase):
             self.assertTrue(installer.remove_bin_from_user_path(target_bin))
         mock_open_key.assert_not_called()
 
+    def test_ensure_usable_tcltk_env_stages_when_meipass_unusable(self):
+        import tkinter as tk
+        from disk_investigator.lifecycle.installer_gui import (
+            cleanup_tcltk_staging,
+            ensure_usable_tcltk_env,
+        )
+
+        # Locate real host Tcl/Tk library scripts to populate synthetic _MEIPASS
+        try:
+            host_tcl = Path(tk.Tcl().eval("info library"))
+        except tk.TclError as exc:
+            self.skipTest(f"Host Tcl unavailable: {exc}")
+            return
+        host_tk = host_tcl.parent / "tk8.6"
+        if not (host_tcl / "init.tcl").is_file():
+            self.skipTest("Host init.tcl missing")
+            return
+
+        fake_meipass = self.test_root / "WinTemp" / "_MEI99999"
+        shutil.copytree(host_tcl, fake_meipass / "_tcl_data")
+        if host_tk.is_dir():
+            shutil.copytree(host_tk, fake_meipass / "_tk_data")
+
+        fake_local_app = self.test_root / "LocalAppData"
+        fake_user_prof = self.test_root / "UserProfile"
+        (fake_local_app / "Temp").mkdir(parents=True, exist_ok=True)
+        fake_user_prof.mkdir(parents=True, exist_ok=True)
+
+        real_tcl = tk.Tcl
+        call_count = {"n": 0}
+
+        def flaky_tcl(*args, **kwargs):
+            call_count["n"] += 1
+            if call_count["n"] == 1:
+                raise tk.TclError("Can't find a usable init.tcl in {C:\\WINDOWS\\TEMP\\_MEI99999\\_tcl_data}")
+            return real_tcl(*args, **kwargs)
+
+        stage_dir = None
+        try:
+            with (
+                patch.object(sys, "_MEIPASS", str(fake_meipass), create=True),
+                patch("tkinter.Tcl", side_effect=flaky_tcl),
+                patch.dict(
+                    os.environ,
+                    {
+                        "TCL_LIBRARY": str(fake_meipass / "_tcl_data"),
+                        "TK_LIBRARY": str(fake_meipass / "_tk_data"),
+                        "LOCALAPPDATA": str(fake_local_app),
+                        "USERPROFILE": str(fake_user_prof),
+                    },
+                ),
+            ):
+                stage_dir = ensure_usable_tcltk_env()
+                self.assertIsNotNone(stage_dir)
+                self.assertTrue(stage_dir.is_dir())
+                self.assertTrue(str(stage_dir).lower().startswith(str(fake_local_app).lower()))
+                self.assertEqual(os.environ["TCL_LIBRARY"], str(stage_dir / "_tcl_data"))
+                self.assertTrue((stage_dir / "_tcl_data" / "init.tcl").is_file())
+                if host_tk.is_dir():
+                    self.assertEqual(os.environ["TK_LIBRARY"], str(stage_dir / "_tk_data"))
+                    self.assertTrue((stage_dir / "_tk_data" / "tk.tcl").is_file())
+                # Real Tk root initializes cleanly against the staged LocalAppData Tcl/Tk directory
+                root = tk.Tk()
+                root.withdraw()
+                root.destroy()
+        finally:
+            cleanup_tcltk_staging(stage_dir)
+        if stage_dir is not None:
+            self.assertFalse(stage_dir.exists())
+
+    def test_safe_staging_temp_parent_redirects_from_windows_temp(self):
+        fake_local = self.test_root / "LocalAppData"
+        (fake_local / "Temp").mkdir(parents=True, exist_ok=True)
+        with (
+            patch("tempfile.gettempdir", return_value=r"C:\WINDOWS\TEMP"),
+            patch.dict(os.environ, {"LOCALAPPDATA": str(fake_local)}),
+        ):
+            picked = installer._safe_staging_temp_parent()
+            self.assertEqual(Path(picked), fake_local / "Temp")
+
+        with patch("tempfile.gettempdir", return_value=str(self.test_root)):
+            self.assertIsNone(installer._safe_staging_temp_parent())
+
 
 if __name__ == "__main__":
     unittest.main()

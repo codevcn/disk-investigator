@@ -480,6 +480,51 @@ def run_smoke_test(
         return False
 
 
+def _safe_staging_temp_parent() -> Optional[str]:
+    """
+    Avoids staging inside C:\\Windows\\Temp when inherited TEMP/TMP points there;
+    returns None otherwise to preserve standard tempfile resolution.
+    """
+    cur_tmp = tempfile.gettempdir().strip()
+    win_root = (os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows").strip().lower()
+    win_root_slash = win_root.rstrip("\\") + "\\"
+    cur_low = cur_tmp.lower()
+    if "\\windows\\" not in cur_low and not cur_low.startswith(win_root_slash) and cur_low != win_root:
+        return None
+
+    candidates: List[Path] = []
+    local_app = os.environ.get("LOCALAPPDATA", "").strip()
+    if local_app:
+        candidates.append(Path(local_app) / "Temp")
+    elif sys.platform == "win32" and hasattr(ctypes, "windll"):
+        try:
+            buf = ctypes.create_unicode_buffer(260)
+            if ctypes.windll.shell32.SHGetFolderPathW(None, 0x001C, None, 0, buf) == 0 and buf.value:
+                candidates.append(Path(buf.value) / "Temp")
+        except Exception:
+            pass
+    user_prof = os.environ.get("USERPROFILE", "").strip()
+    if user_prof:
+        candidates.append(Path(user_prof) / "AppData" / "Local" / "Temp")
+
+    for cand in candidates:
+        c_low = str(cand).lower()
+        if "\\windows\\" in c_low or c_low.startswith(win_root_slash):
+            continue
+        try:
+            safe_parent, _ = inspect_path_safety(cand.parent)
+            safe_cand, _ = inspect_path_safety(cand)
+            if not safe_parent or not safe_cand:
+                continue
+            cand.mkdir(parents=True, exist_ok=True)
+            if is_reparse_or_symlink(cand):
+                continue
+            return str(cand)
+        except Exception:
+            continue
+    return None
+
+
 def install(
     silent: bool = False,
     repair: bool = False,
@@ -846,8 +891,9 @@ def install(
         src_runtime_zip = get_resource_path(RUNTIME_BUNDLE_ARCHIVE_NAME)
         src_runtime_dir = get_resource_path("disk-investigator")
         use_zip_runtime = False
+        staging_parent = _safe_staging_temp_parent()
         if src_runtime_zip.is_file():
-            runtime_staging_tmpdir = tempfile.TemporaryDirectory(prefix="di_rt_stage_")
+            runtime_staging_tmpdir = tempfile.TemporaryDirectory(prefix="di_rt_stage_", dir=staging_parent)
             staged_exe_path = Path(runtime_staging_tmpdir.name) / PRIMARY_EXE_NAME
             try:
                 runtime_internal_target_sha, runtime_files_hashes = stage_runtime_zip_exe_and_digest(
@@ -972,7 +1018,7 @@ def install(
 
         secondary_skill_sources: Dict[str, Path] = {}
         if "claude_code" in secondary_agent_dirs:
-            skill_staging_tmpdir = tempfile.TemporaryDirectory(prefix="di_skill_stage_")
+            skill_staging_tmpdir = tempfile.TemporaryDirectory(prefix="di_skill_stage_", dir=staging_parent)
             claude_stage_file = Path(skill_staging_tmpdir.name) / "SKILL.md"
             claude_stage_file.write_text(
                 build_claude_code_standalone_skill_md(src_skill.read_text(encoding="utf-8")),

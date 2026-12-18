@@ -9,9 +9,13 @@ and presents a clear summary (success or safe rollback status) with log copy.
 
 from __future__ import annotations
 
+import atexit
 import ctypes
+import os
 import queue
+import shutil
 import sys
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -20,6 +24,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .common import get_resource_path
+from .safety import inspect_path_safety, is_reparse_or_symlink
 
 
 def enable_high_dpi_awareness() -> None:
@@ -549,6 +554,145 @@ class InstallerWindow:
         self.root.destroy()
 
 
+def cleanup_tcltk_staging(stage_root: Optional[Path]) -> None:
+    """Safely removes temporary user-staged Tcl/Tk runtime scripts."""
+    if stage_root is None:
+        return
+    try:
+        if os.path.lexists(str(stage_root)) and not is_reparse_or_symlink(stage_root):
+            shutil.rmtree(stage_root, ignore_errors=True)
+    except Exception:
+        pass
+
+
+def _resolve_local_appdata_dir() -> Optional[Path]:
+    """Resolves user-owned LocalAppData even when TEMP/TMP point to C:\\Windows\\Temp."""
+    local_app = os.environ.get("LOCALAPPDATA", "").strip()
+    if local_app:
+        return Path(local_app)
+    if sys.platform == "win32" and hasattr(ctypes, "windll"):
+        try:
+            buf = ctypes.create_unicode_buffer(260)
+            # CSIDL_LOCAL_APPDATA = 0x001C
+            hr = ctypes.windll.shell32.SHGetFolderPathW(None, 0x001C, None, 0, buf)
+            if hr == 0 and buf.value:
+                return Path(buf.value)
+        except Exception:
+            pass
+    try:
+        return Path.home() / "AppData" / "Local"
+    except Exception:
+        return None
+
+
+def _is_under_windows_dir(path: Path) -> bool:
+    win_root = (os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows").strip().lower()
+    win_root_slash = win_root.rstrip("\\") + "\\"
+    for cand in (str(path).lower(), str(path.resolve(strict=False)).lower()):
+        if "\\windows\\temp" in cand or "\\windows\\" in cand:
+            return True
+        if cand == win_root or cand.startswith(win_root_slash):
+            return True
+    return False
+
+
+def ensure_usable_tcltk_env() -> Optional[Path]:
+    """
+    Verifies Tcl/Tk can load init.tcl & tk.tcl before invoking tk.Tk().
+
+    On Windows 11, PyInstaller --onefile executables extract _MEIPASS under
+    %TEMP%. If the parent process inherits TEMP=C:\\Windows\\Temp (standard users
+    lack list/traverse permissions on C:\\Windows\\Temp), Tcl_Init's ancestor path
+    normalization rejects _MEIPASS\\_tcl_data with:
+        _tkinter.TclError: Can't find a usable init.tcl
+    When that happens, stage only _tcl_data/_tk_data/tcl8 into a user-owned
+    directory (e.g. %LOCALAPPDATA%\\Temp) and point TCL_LIBRARY / TK_LIBRARY there.
+    """
+    tk_lib_cur = os.environ.get("TK_LIBRARY", "").strip()
+    try:
+        probe = tk.Tcl()
+        if tk_lib_cur:
+            tk_lib_fwd = tk_lib_cur.replace("\\", "/")
+            if (
+                probe.eval(f"file exists {{{tk_lib_fwd}/tk.tcl}}") != "1"
+                or probe.eval(f"file readable {{{tk_lib_fwd}/tk.tcl}}") != "1"
+            ):
+                raise tk.TclError(f"Unusable TK_LIBRARY directory: {tk_lib_cur}")
+        del probe
+        return None
+    except tk.TclError:
+        pass
+
+    meipass_raw = getattr(sys, "_MEIPASS", None)
+    meipass = Path(meipass_raw) if meipass_raw else None
+
+    tcl_env = os.environ.get("TCL_LIBRARY", "").strip()
+    tk_env = os.environ.get("TK_LIBRARY", "").strip()
+    tcl_src = Path(tcl_env) if tcl_env else (meipass / "_tcl_data" if meipass else None)
+    tk_src = Path(tk_env) if tk_env else (meipass / "_tk_data" if meipass else None)
+
+    if tcl_src is None or not (tcl_src / "init.tcl").is_file():
+        return None
+
+    tcl8_src: Optional[Path] = (meipass / "tcl8") if meipass else (tcl_src.parent / "tcl8")
+    if tcl8_src is not None and not tcl8_src.is_dir():
+        tcl8_src = None
+
+    candidates: List[Path] = []
+    local_app = _resolve_local_appdata_dir()
+    if local_app is not None:
+        candidates.append(local_app / "Temp")
+        candidates.append(local_app / "DiskInvestigator" / ".tk_runtime")
+    user_prof = os.environ.get("USERPROFILE", "").strip()
+    if user_prof:
+        candidates.append(Path(user_prof) / "AppData" / "Local" / "Temp")
+
+    seen_keys = set()
+    for base in candidates:
+        norm_key = str(base).lower()
+        if norm_key in seen_keys or _is_under_windows_dir(base):
+            continue
+        seen_keys.add(norm_key)
+
+        stage_root: Optional[Path] = None
+        try:
+            safe_parent, _ = inspect_path_safety(base.parent)
+            safe_base, _ = inspect_path_safety(base)
+            if not safe_parent or not safe_base:
+                continue
+
+            base.mkdir(parents=True, exist_ok=True)
+            if is_reparse_or_symlink(base):
+                continue
+
+            stage_root = Path(tempfile.mkdtemp(prefix="di_tk_", dir=str(base)))
+            if is_reparse_or_symlink(stage_root):
+                continue
+
+            dst_tcl = stage_root / "_tcl_data"
+            shutil.copytree(tcl_src, dst_tcl, symlinks=False)
+            os.environ["TCL_LIBRARY"] = str(dst_tcl)
+
+            if tk_src is not None and tk_src.is_dir():
+                dst_tk = stage_root / "_tk_data"
+                shutil.copytree(tk_src, dst_tk, symlinks=False)
+                os.environ["TK_LIBRARY"] = str(dst_tk)
+
+            if tcl8_src is not None:
+                shutil.copytree(tcl8_src, stage_root / "tcl8", symlinks=False)
+
+            verify_probe = tk.Tcl()
+            del verify_probe
+
+            atexit.register(cleanup_tcltk_staging, stage_root)
+            return stage_root
+        except Exception:
+            cleanup_tcltk_staging(stage_root)
+            continue
+
+    return None
+
+
 def run_installer_gui(
     version: str,
     app_display_name: str,
@@ -561,17 +705,21 @@ def run_installer_gui(
     Launches the Tkinter installation window and blocks until closed.
     Returns 0 on successful installation, 1 otherwise.
     """
-    enable_high_dpi_awareness()
-    root = tk.Tk()
-    window = InstallerWindow(
-        root=root,
-        version=version,
-        app_display_name=app_display_name,
-        install_fn=install_fn,
-        repair=repair,
-        update_result=update_result,
-        update_id=update_id,
-    )
-    window.start()
-    root.mainloop()
-    return 0 if window.final_success else 1
+    stage_dir = ensure_usable_tcltk_env()
+    try:
+        enable_high_dpi_awareness()
+        root = tk.Tk()
+        window = InstallerWindow(
+            root=root,
+            version=version,
+            app_display_name=app_display_name,
+            install_fn=install_fn,
+            repair=repair,
+            update_result=update_result,
+            update_id=update_id,
+        )
+        window.start()
+        root.mainloop()
+        return 0 if window.final_success else 1
+    finally:
+        cleanup_tcltk_staging(stage_dir)
